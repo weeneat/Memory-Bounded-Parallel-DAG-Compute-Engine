@@ -8,15 +8,17 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   kernel-enforced worker memory caps, external merge sort and lineage-based recovery.
 - Built a per-commit performance ledger that measures each engine change against this laptop's
   hardware ceilings (8.4 GB/s page-cache reads; DRAM bandwidth that saturates near 18.8 GB/s with
-  just two cores)
-  and against the fastest equivalent CPython loop, tracing each gap down to bytecode.
+  just two cores) and against the fastest equivalent CPython loop, tracing each gap down to bytecode.
+- Made line input 3.3–3.7× faster (230 → 66–69 ns a line), within 1–12% of CPython's fastest line
+  loop, by moving per-line Python work into per-block work: 128 KiB `pread` blocks that `io.BytesIO`
+  splits into lines in C.
 
 ## Milestones
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
-| Vertical slice | In progress | Newline-aligned input splits (commit 3). |
+| Vertical slice | In progress | Newline-aligned input splits (commit 3); line reading within 1–12% of the CPython floor (commit 6). |
 | Zero-copy and caps | Planned | — |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
@@ -58,12 +60,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 6. **Read ranges in blocks and split lines in C.** `read_blocks` reads a range in 128 KiB `os.pread`
    blocks cut after their last `\n`, so the next block rereads the partial line, and reads a line
    longer than a block whole. `read_lines` wraps each block in `io.BytesIO`, which shares it without a
-   copy, and chains them. Decision: do Python work once per block, not once per line. Rejected:
-   iterating the file with a per-line position check (a generator step and an add per line); a
-   `FileIO` subclass that ends at `end` (`BufferedReader` then looks up `closed` in Python on every
-   line, since it skips that only for an exact `FileIO`); `readlines(hint)` or `splitlines` batches
-   (thousands of lines alive at once). Verified: 5 tests pass, including reads that end inside a line
-   and a file that shrank; five seeded bugs fail them or hang until a timeout.
+   copy, and chains them. Decision: do Python work once per block, not once per line. Rejected, with
+   one-session medians against 368 ms for ours and 349 ms for the CPython floor: iterating the file
+   with a per-line position check (829 ms); a `FileIO` subclass that ends at `end` (475 ms, because
+   `BufferedReader` looks up `closed` in Python on every line unless its raw file is exactly a
+   `FileIO`); `readlines(hint)` or `splitlines` batches (572–589 ms, thousands of lines alive at
+   once). Verified: 5 tests pass, including reads that end inside a line and a file that shrank;
+   five seeded bugs fail them or hang until a timeout. Perf: [002](perf/002-block-reads.md).
+7. **Record the perf of block reads.** Line reading takes 369–386 ms (66–69 ns a line): 3.3–3.7×
+   faster than commit 3, within 1–12% of the 344–366 ms CPython floor and 10.2–10.7× the unchanged
+   36.2 ms ideal. A `FileIO` subclass that overrides nothing still slows `BufferedReader` by 20 ns a
+   line. Decision: keep `for line in f` as the practical bound, since every batching variant was slower.
 
 ## Benchmarks
 
@@ -72,3 +79,4 @@ Every result names its commit, command, workload and the memory state at its sta
 | Commit | Workload | Measured | Ideal | Practical | Record |
 | --- | --- | --- | --- | --- | --- |
 | `9661607` | Read 256 MiB (5.58 M lines) as 4 ranges, warm cache, 1 CPU | 1,282–1,306 ms, 230–234 ns a line | 36.2 ms | 324–361 ms | [001](perf/001-input-splits.md) |
+| `3802b90` | The same | 369–386 ms, 66–69 ns a line | 36.2 ms | 344–366 ms | [002](perf/002-block-reads.md) |
