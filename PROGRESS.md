@@ -12,7 +12,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
-| Vertical slice | Next | — |
+| Vertical slice | In progress | Newline-aligned input splits (commit 3). |
 | Zero-copy and caps | Planned | — |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
@@ -32,6 +32,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 2. **Add a README and align the workflow with the full brief.** AGENTS.md now caps commits at 50 lines
    of non-test Python, requires a perf record with ideal and practical times after each engine commit,
    adds the Codex co-author trailer and the final retrospective. DESIGN.md gains a schedule.
+3. **Split input files into newline-aligned byte ranges.** `split_ranges` moves each of the n−1 even
+   cut points to the next line start with 128 KiB `os.pread` scans; `read_lines` yields one range's lines.
+   Decision: align on the coordinator, so a task needs only `(path, start, end)` and lineage names exact
+   bytes. Rejected: readers that skip a partial first line and read past their end (each repeats the
+   boundary logic), splitting by line count (a full pass first) and `readline` scans (a long line would
+   sit in memory whole). Verified: 3 tests pass; 1–8 splits yield every line once, including a line
+   longer than a split and than one scan, and a last line without `\n`. Two seeded bugs fail them.
 
 ## Benchmarks
 
