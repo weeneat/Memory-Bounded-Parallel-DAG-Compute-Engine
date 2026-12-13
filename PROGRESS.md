@@ -81,6 +81,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
    like `sendall`). Verified: 4 tests pass: the wire format, a 5 MB message larger than the socket
    buffer, byte-by-byte delivery and two frames in one `recv`, and EOF inside a frame. Six seeded
    bugs fail them; a 5 s socket timeout turns lost bytes into a failure instead of a hang.
+9. **Benchmark message round trips between two cores.** `bench/ipc.py` forks an echo child on CPU 4
+   for `dagrun.ipc` and one that pickles over raw `send`/`recv`, trusting one `recv` per message, the
+   cheapest code doing the same work, and times 10,000 task-sized round trips from CPU 2. Decision: a
+   forked `multiprocessing` child, so no process outlives the run, with the CPU set inherited at fork.
 
 ## Benchmarks
 
