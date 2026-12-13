@@ -55,6 +55,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
    about 1.4× from extra workers. Splits read at 0.21 GB/s: 3.6–4.0× slower than the CPython floor and
    35–36× slower than the 36.2 ms ideal; the `readline(limit)` call alone costs 102 ns a line.
    Decision: derive ideals from measured limits, not spec sheets (two DDR4-2933 channels promise 46.9 GB/s).
+6. **Read ranges in blocks and split lines in C.** `read_blocks` reads a range in 128 KiB `os.pread`
+   blocks cut after their last `\n`, so the next block rereads the partial line, and reads a line
+   longer than a block whole. `read_lines` wraps each block in `io.BytesIO`, which shares it without a
+   copy, and chains them. Decision: do Python work once per block, not once per line. Rejected:
+   iterating the file with a per-line position check (a generator step and an add per line); a
+   `FileIO` subclass that ends at `end` (`BufferedReader` then looks up `closed` in Python on every
+   line, since it skips that only for an exact `FileIO`); `readlines(hint)` or `splitlines` batches
+   (thousands of lines alive at once). Verified: 5 tests pass, including reads that end inside a line
+   and a file that shrank; five seeded bugs fail them or hang until a timeout.
 
 ## Benchmarks
 
