@@ -71,6 +71,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
    faster than commit 3, within 1–12% of the 344–366 ms CPython floor and 10.2–10.7× the unchanged
    36.2 ms ideal. A `FileIO` subclass that overrides nothing still slows `BufferedReader` by 20 ns a
    line. Decision: keep `for line in f` as the practical bound, since every batching variant was slower.
+8. **Frame messages over stream sockets.** `ipc.send` pickles an object and sends it behind a 4-byte
+   big-endian length in one `sendall`. `Receiver.receive` makes one `recv` of up to 256 KiB, appends
+   it to a `bytearray` and returns every message it completed, possibly none. Decision: decode
+   incrementally, one `recv` per readiness event, so the coordinator's `selectors` loop never waits on
+   a half-sent frame. Rejected: `multiprocessing.Connection.recv` and exact-length read loops (both
+   block until a whole message arrives), newline-delimited messages (a pickle may contain any byte)
+   and `sendmsg` with separate buffers (it can return after sending part, and has no retrying form
+   like `sendall`). Verified: 4 tests pass: the wire format, a 5 MB message larger than the socket
+   buffer, byte-by-byte delivery and two frames in one `recv`, and EOF inside a frame. Six seeded
+   bugs fail them; a 5 s socket timeout turns lost bytes into a failure instead of a hang.
 
 ## Benchmarks
 
