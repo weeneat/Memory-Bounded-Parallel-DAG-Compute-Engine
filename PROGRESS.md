@@ -39,6 +39,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
    boundary logic), splitting by line count (a full pass first) and `readline` scans (a long line would
    sit in memory whole). Verified: 3 tests pass; 1–8 splits yield every line once, including a line
    longer than a split and than one scan, and a last line without `\n`. Two seeded bugs fail them.
+4. **Add a benchmark harness.** `bench/harness.py` states the commit (flagging uncommitted `dagrun/`
+   changes), interpreter, usable CPUs, MemAvailable and swap use; writes a seeded access log of 48-byte
+   rows over 300 paths; and prints the median, min and max of repeated runs. Decision: generate data from
+   a seed, so every run and every `gnusort` check sees identical bytes, instead of storing datasets.
+   Verified: a test shows that one seed yields identical bytes of five-field rows.
 
 ## Benchmarks
 
