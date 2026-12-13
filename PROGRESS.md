@@ -6,6 +6,10 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 
 - Designed a single-host parallel DAG engine in Python, specifying zero-copy shared-memory shuffles,
   kernel-enforced worker memory caps, external merge sort and lineage-based recovery.
+- Built a per-commit performance ledger that measures each engine change against this laptop's
+  hardware ceilings (8.4 GB/s page-cache reads; DRAM bandwidth that saturates near 18.8 GB/s with
+  just two cores)
+  and against the fastest equivalent CPython loop, tracing each gap down to bytecode.
 
 ## Milestones
 
@@ -39,11 +43,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
    boundary logic), splitting by line count (a full pass first) and `readline` scans (a long line would
    sit in memory whole). Verified: 3 tests pass; 1–8 splits yield every line once, including a line
    longer than a split and than one scan, and a last line without `\n`. Two seeded bugs fail them.
+   Perf: [001](perf/001-input-splits.md).
 4. **Add a benchmark harness.** `bench/harness.py` states the commit (flagging uncommitted `dagrun/`
    changes), interpreter, usable CPUs, MemAvailable and swap use; writes a seeded access log of 48-byte
    rows over 300 paths; and prints the median, min and max of repeated runs. Decision: generate data from
    a seed, so every run and every `gnusort` check sees identical bytes, instead of storing datasets.
    Verified: a test shows that one seed yields identical bytes of five-field rows.
+5. **Record host ceilings and the perf of input splits.** `bench/splits.py` times `read_lines` over
+   four ranges against a `readinto` ceiling and a `for line in f` floor; perf/000 lists this host's
+   limits. DRAM reads saturate near 18.8 GB/s with two processes, so memory-bound phases gain at most
+   about 1.4× from extra workers. Splits read at 0.21 GB/s: 3.6–4.0× slower than the CPython floor and
+   35–36× slower than the 36.2 ms ideal; the `readline(limit)` call alone costs 102 ns a line.
+   Decision: derive ideals from measured limits, not spec sheets (two DDR4-2933 channels promise 46.9 GB/s).
 
 ## Benchmarks
 
@@ -51,3 +62,4 @@ Every result names its commit, command, workload and the memory state at its sta
 
 | Commit | Workload | Measured | Ideal | Practical | Record |
 | --- | --- | --- | --- | --- | --- |
+| `9661607` | Read 256 MiB (5.58 M lines) as 4 ranges, warm cache, 1 CPU | 1,282–1,306 ms, 230–234 ns a line | 36.2 ms | 324–361 ms | [001](perf/001-input-splits.md) |

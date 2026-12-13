@@ -41,3 +41,13 @@ python3 -m unittest discover -s tests -v
 ```
 
 The engine needs Linux, since it relies on `/dev/shm`, `os.pidfd_open` and `os.sched_setaffinity`.
+
+## Benchmarks
+
+```sh
+taskset -c 2 python3 -m bench.splits
+```
+
+A benchmark writes its dataset under `work/` and prints the machine state with its timings. Each file in
+`perf/` explains one result against this host's measured limits, which are listed in
+[perf/000-host-ceilings.md](perf/000-host-ceilings.md).
