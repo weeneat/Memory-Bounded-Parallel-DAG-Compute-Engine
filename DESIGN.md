@@ -9,8 +9,9 @@ than pickled pipes, spill to disk when their buffers fill and recompute lost par
 a crash. Everything uses Python 3.10+ and its standard library.
 The first usable version counts words in a file with 2–4 workers. The finished version sorts and aggregates
 a 2 GiB log with four workers capped at 128 MiB each, survives two SIGKILLs with byte-identical output and
-draws every task attempt on an SVG timeline. Code lives in the `dagrun/` package (`ipc`, `workers`,
-`shuffle`, `dag`, `scheduler`, `telemetry`), with tests in `tests/` and benchmarks in `bench/`.
+draws every task attempt on an SVG timeline. Code lives in the `dagrun/` package, one module per concern
+(`splits`, `ipc`, `workers`, `shuffle`, `dag`, `scheduler`, `telemetry`) that becomes a subpackage once it
+outgrows a file. Tests live in `tests/`, benchmarks in `bench/` and per-commit perf records in `perf/`.
 
 ## Follow one log line through the system
 
@@ -65,6 +66,13 @@ The reference job counts server errors per path, most frequent first:
 | DAG and stages | Build the lazy `Dataset` API. Reject cycles, order operators topologically, fuse narrow operators into one pass per partition and cut stages at `group_by_key`, `join` and `sort_by`. Start each stage once its parents have committed. | The reference job's printed plan has three stages. A hand-built cyclic graph is rejected with the cycle named. Results match a single-process reference for map, filter, group, reduce, join and sort. |
 | Lineage and speculation | Record each partition's committed attempt, parent partitions and owning worker. When a worker dies, delete what it owned and rerun only lost partitions that are still needed. Back up any task running over twice its stage's median, commit the first finisher and cancel the other. | With a fixed seed, SIGKILL two workers during the reference job. The SHA-256 matches a clean run, the log names only lost partitions as recomputed and the overhead is reported. A task delayed by an injected sleep loses to its backup, and only the backup's outputs remain. |
 | Measure and present | Render SVG Gantt timelines. `./bench.sh` runs the 2 GiB sort, the IPC comparison, 1/2/4-CPU scaling and the SIGKILL test. The README explains the memory and failure invariants. | `bench.sh` runs from a clean checkout. PROGRESS.md records hardware, Python version, commit, commands, memory state and results. |
+
+## Schedule
+
+The brief (`memoryboundedparalleldagengine.pdf`) budgets six weeks at 10–15 hours a week, 60–90 hours
+in all. At 9 hours a day, 63 a week, that is about 7–10 working days, plus the time that walkthroughs
+and perf analyses take. With at most 50 lines of non-test code per commit, the six milestones need an
+estimated 35–45 code commits, each followed by a perf record: roughly one milestone every one to two days.
 
 ## Design decisions to test
 

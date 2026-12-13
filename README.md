@@ -1,0 +1,43 @@
+# dagrun: a memory-bounded parallel DAG compute engine
+
+`dagrun` is a single-host data engine in the style of a small Spark, built in pure Python 3.10+ with
+only the standard library, for Linux. When finished, a lazy pipeline such as
+`Dataset.read_csv(...).filter(...).group_by_key().reduce(SUM).sort_by(...).write(...)` compiles into a
+DAG of stages. Forked worker processes run its partitions in parallel under kernel-enforced memory
+caps, exchange shuffle data through `/dev/shm` instead of pickled pipes, spill sorted runs to disk when
+their buffers fill and recompute lost partitions from lineage after a crash.
+
+It is a learning project, built in small commits that are each tested, benchmarked against this
+machine's limits and explained.
+
+## Status
+
+Milestone 1 of 6, the vertical slice, is in progress. [PROGRESS.md](PROGRESS.md) logs every commit
+with its verification, its perf record and the résumé wording it supports.
+
+## Documents
+
+| Path | Contents |
+| --- | --- |
+| [DESIGN.md](DESIGN.md) | What the finished engine does, the milestones and their checks, design decisions, benchmark targets, schedule |
+| [PROGRESS.md](PROGRESS.md) | Résumé bullets, milestone status, commit log, benchmark results |
+| [AGENTS.md](AGENTS.md) | Working agreement: commit size, verification, perf records, the `explain` and `perf` requests |
+| `perf/` | One performance record per engine commit: measured, ideal and practical times |
+| `explanations/` | Line-by-line walkthroughs and on-demand perf analyses, numbered in order |
+
+## Layout
+
+```
+dagrun/   the engine package
+tests/    unittest suites
+bench/    benchmark scripts
+work/     generated datasets, spill runs and benchmark output (ignored by git)
+```
+
+## Running the tests
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+The engine needs Linux, since it relies on `/dev/shm`, `os.pidfd_open` and `os.sched_setaffinity`.
