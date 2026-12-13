@@ -45,7 +45,9 @@ The engine needs Linux, since it relies on `/dev/shm`, `os.pidfd_open` and `os.s
 ## Benchmarks
 
 ```sh
-taskset -c 2 python3 -m bench.splits
+taskset -c 2 python3 -m bench.splits   # line reading on one core
+python3 -m bench.ipc                   # messages between CPU 2 and CPU 4; it pins itself
+gcc -O2 -o work/unix_limits bench/unix_limits.c && work/unix_limits   # the same in C, for the ideal
 ```
 
 A benchmark writes its dataset under `work/` and prints the machine state with its timings. Each file in

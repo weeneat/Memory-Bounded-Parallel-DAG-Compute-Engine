@@ -8,7 +8,8 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   kernel-enforced worker memory caps, external merge sort and lineage-based recovery.
 - Built a per-commit performance ledger that measures each engine change against this laptop's
   hardware ceilings (8.4 GB/s page-cache reads; DRAM bandwidth that saturates near 18.8 GB/s with
-  just two cores) and against the fastest equivalent CPython loop, tracing each gap down to bytecode.
+  just two cores) and against the fastest equivalent CPython loop, tracing each gap through bytecode,
+  system calls and page faults.
 - Made line input 3.3–3.7× faster (230 → 66–69 ns a line), within 1–12% of CPython's fastest line
   loop, by moving per-line Python work into per-block work: 128 KiB `pread` blocks that `io.BytesIO`
   splits into lines in C.
@@ -18,7 +19,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
-| Vertical slice | In progress | Newline-aligned input splits (commit 3); line reading within 1–12% of the CPython floor (commit 6). |
+| Vertical slice | In progress | Newline-aligned input splits (commit 3); line reading within 1–12% of the CPython floor (commit 6); framed messages over socket pairs (commit 8). |
 | Zero-copy and caps | Planned | — |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
@@ -81,10 +82,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
    like `sendall`). Verified: 4 tests pass: the wire format, a 5 MB message larger than the socket
    buffer, byte-by-byte delivery and two frames in one `recv`, and EOF inside a frame. Six seeded
    bugs fail them; a 5 s socket timeout turns lost bytes into a failure instead of a hang.
+   Perf: [003](perf/003-ipc-frames.md).
 9. **Benchmark message round trips between two cores.** `bench/ipc.py` forks an echo child on CPU 4
    for `dagrun.ipc` and one that pickles over raw `send`/`recv`, trusting one `recv` per message, the
    cheapest code doing the same work, and times 10,000 task-sized round trips from CPU 2. Decision: a
    forked `multiprocessing` child, so no process outlives the run, with the CPU set inherited at fork.
+10. **Record the perf of framed messages.** A round trip takes 52–53 µs: 2.2–2.3× the 23 µs raw floor
+    and 5.2–5.3× the 10.0 µs that `bench/unix_limits.c` measures in C. Each `recv(256 KiB)` costs an
+    `mmap`, a `mremap` and a `munmap`, about 22 µs per round trip; 64 KiB reads cut it to 31 µs. A
+    64 MiB message takes 184–185 ms against 17.6 ms in C, and 65,663 page faults on four new 64 MiB
+    buffers explain about 143 ms of it. perf/000 gains the socket limits and the 1.88 GB/s first-touch
+    rate. Decision: measure the ideal in C, since no Python code can show the kernel's own cost.
 
 ## Benchmarks
 
@@ -94,3 +102,5 @@ Every result names its commit, command, workload and the memory state at its sta
 | --- | --- | --- | --- | --- | --- |
 | `9661607` | Read 256 MiB (5.58 M lines) as 4 ranges, warm cache, 1 CPU | 1,282–1,306 ms, 230–234 ns a line | 36.2 ms | 324–361 ms | [001](perf/001-input-splits.md) |
 | `3802b90` | The same | 369–386 ms, 66–69 ns a line | 36.2 ms | 344–366 ms | [002](perf/002-block-reads.md) |
+| `2b9419b` | Round trip of a 68-byte task frame between CPUs 2 and 4 | 52.3–52.9 µs | 10.0 µs | 22.8–23.6 µs | [003](perf/003-ipc-frames.md) |
+| `2b9419b` | One 64 MiB message between CPUs 2 and 4 | 183.7–184.9 ms | 17.6 ms reused, 53.3 ms new (est.) | 17.1–17.9 ms reused, 67.9–68.4 ms new | [003](perf/003-ipc-frames.md) |
