@@ -98,3 +98,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 83 | `61bbde0` | Explain the producer's reaping | PROGRESS entry 83 |
 | 84 | `2d8b6a7` | Cut the queue's lists like the blocks | [033](033-queue-cuts.md) |
 | 85 | `b947bfb` | Record milestone 2's transfer comparison | PROGRESS entry 85 |
+| 86 | `b05b667` | Explain the queue's cuts | PROGRESS entry 86 |

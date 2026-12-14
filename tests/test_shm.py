@@ -3,6 +3,7 @@ import marshal
 import mmap
 import os
 import unittest
+from unittest import mock
 
 from dagrun.shm import BLOCK, PREFIX, SHM, BlockWriter, cuts, read_block
 
@@ -75,6 +76,12 @@ class BlockWriterTest(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "records must be bytes"):
             writer.write(["é"])  # marshal writes it as 2 bytes of UTF-8, though len() counts 1
         self.assertEqual(writer.close(), [])  # nothing was written
+
+    def test_a_short_write_raises_and_records_no_block(self):
+        writer = self.writer("short")
+        with mock.patch("os.pwrite", return_value=3), self.assertRaisesRegex(OSError, "short write"):
+            writer.write([b"abc"])  # a 13-byte block, of which the stub reports 3 bytes written
+        self.assertEqual(writer.close(), [])
 
     def test_each_call_starts_a_new_block_and_close_releases_the_descriptor(self):
         fds = len(os.listdir("/proc/self/fd"))

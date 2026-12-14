@@ -927,6 +927,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It decodes the pickle opcode by opcode: 13 bytes for each 10-byte row, against marshal's 15. It
     covers `put` handing lists to the feeder thread, `join_thread`, and the CPU that `RUSAGE_SELF`
     counts across threads.
+87. **Test the writer's short-write check.** A test replaces `os.pwrite` with `unittest.mock.patch` by a
+    stub that reports 3 bytes written for a 13-byte block. `write` must raise `OSError` and record no
+    block.
+
+    Decision: a stub, since on tmpfs a write comes up short only when `/dev/shm` fills during it.
+    Rejected: filling `/dev/shm` for real, which would take RAM from the whole host, or lowering
+    `RLIMIT_FSIZE` in the test process, which would also limit every other file it writes.
+
+    Verified: 43 tests pass. Both seeded bugs are caught: the check removed (the survivor of commit
+    79), and the descriptor recorded before the write.
 
 ## Benchmarks
 
