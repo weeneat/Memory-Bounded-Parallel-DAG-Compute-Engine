@@ -115,11 +115,12 @@ def place(key, partitions):
 class ShuffleBuffer:
     """A stage task's (key, value) pairs, held until they would pass 80% of budget bytes, then spilled as
     one run per hash partition, sorted by key, stably, so that equal keys keep the order they came in.
-    With one partition no key is hashed."""
+    With one partition no key is hashed. With a stride, every stride-th key of each run, from the first,
+    joins a sample, from which a range shuffle picks its bounds."""
 
-    def __init__(self, prefix, budget, partitions):
-        self.prefix, self.limit, self.partitions = prefix, budget * 4 // 5, partitions
-        self.pairs, self.held, self.runs = [], 0, []  # runs: (partition, path, size), in spill order
+    def __init__(self, prefix, budget, partitions, stride=None):
+        self.prefix, self.limit, self.partitions, self.stride = prefix, budget * 4 // 5, partitions, stride
+        self.pairs, self.held, self.runs, self.sample = [], 0, [], []  # runs: (partition, path, size)
 
     def extend(self, pairs):
         """Hold pairs, charged in batches of BATCH, first spilling if a batch would take the charge past the
@@ -141,6 +142,8 @@ class ShuffleBuffer:
         self.pairs, self.held = [], 0
         for partition, pairs in sorted(parts.items()):
             pairs.sort(key=KEY)
+            if self.stride:
+                self.sample += map(KEY, pairs[::self.stride])
             guess = len(marshal.dumps(pairs[0], VERSION)) - PREFIX  # blocks cut as if all were this size
             path = f"{self.prefix}-{len(self.runs)}"
             self.runs.append((partition, path, write_run(path, pairs, lambda pair: guess)))

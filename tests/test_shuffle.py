@@ -154,7 +154,7 @@ class ShuffleBufferTest(unittest.TestCase):
         for i in range(0, len(pairs), 100):
             buffer.extend(pairs[i:i + 100])  # one batch each
         buffer.spill()
-        self.assertEqual((costs, len(buffer.runs)), (set(), 40))  # one cost for all; ten spills
+        self.assertEqual((costs, len(buffer.runs), buffer.sample), (set(), 40, []))  # one cost; ten spills
         for n, (partition, path, size) in enumerate(buffer.runs):
             came = [pair for pair in pairs[n // 4 * 1_000:][:1_000] if place(pair[0], 4) == partition]
             self.assertEqual((partition, list(read_run(path)), size),
@@ -168,6 +168,17 @@ class ShuffleBufferTest(unittest.TestCase):
         buffer.spill()
         self.assertEqual([list(read_run(path)) for _, path, _ in buffer.runs],
                          [sorted(pairs[i:i + 1_024], key=operator.itemgetter(0)) for i in (0, 1_024, 2_048)])
+
+    def test_one_partition_keeps_every_stride_th_key_of_each_sorted_run(self):
+        buffer = ShuffleBuffer(self.prefix, 1 << 20, 1, stride=3)
+        buffer.extend([(5, "a"), (3, "b"), (9, "c"), (3, "d"), (1, "e"), (7, "f"), (3, "g")])
+        buffer.spill()
+        buffer.extend([(8, "h"), (2, "i")])
+        buffer.spill()
+        self.assertEqual([(p, list(read_run(path))) for p, path, _ in buffer.runs],
+                         [(0, [(1, "e"), (3, "b"), (3, "d"), (3, "g"), (5, "a"), (7, "f"), (9, "c")]),
+                          (0, [(2, "i"), (8, "h")])])
+        self.assertEqual(buffer.sample, [1, 3, 9, 2])  # keys 0, 3 and 6 of the first run, 0 of the second
 
     def test_the_charge_bounds_the_memory_the_buffer_holds_and_spills(self):
         tracemalloc.start()

@@ -1748,6 +1748,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - the walrus loop, and `map` and `sum` doing the per-pair work in C;
      - `list +=` as `extend`;
      - the 38 bytecode instructions per pair that `dis` counts in the old loop.
+178. **Sample a range shuffle's keys as runs spill.** `ShuffleBuffer` takes an optional `stride`. Each run
+     then adds every stride-th key of its sorted pairs, from the first, to `sample`.
+     - **How the range shuffle will work:** a `sort_by`'s parent stage spills `(sort key, record)` pairs
+       to one partition. It returns the sample, and the driver picks range bounds from it. DESIGN's
+       step 5 has each task report a seeded sample.
+     - **Why stride-th keys of sorted runs:** each sampled key then stands for `stride` pairs, so the
+       bounds split the pairs, not just the keys, evenly.
+     - **Rejected: reservoir sampling with a seeded random generator.** It costs a random draw per pair,
+       where slicing a sorted run costs nothing per pair.
+     - **Verified:** 87 tests pass, and all 5 seeded bugs are caught.
 
 ## Benchmarks
 
