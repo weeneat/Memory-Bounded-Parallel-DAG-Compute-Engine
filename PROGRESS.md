@@ -1667,6 +1667,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **The fused first stage fell from 199.89–201.49 ms to 183.34–185.84 ms.** That is 38.3–38.8× the
        estimated ideal and 1.73–1.75× the practical.
      - **What is left is making `Row`s and calling the user's functions.**
+168. **Explain looking `_make` up once.** `explanations/061-make-once.md` traces the 6-row sample through a
+     `read_csv` stage. The generator's one free variable, `make`, is the same bound method after every row.
+     It compares the parse loop's bytecode with explanation 060's, and covers:
+     - classmethods as descriptors whose `__get__` builds a bound method;
+     - cells and `LOAD_DEREF`;
+     - why the specializing interpreter left the old lookup generic.
+
+     Résumé bullets are unchanged.
 
 ## Benchmarks
 

@@ -178,3 +178,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 163 | `14827e2` | Fuse a stage's narrow operators | [060](060-fuse.md) |
 | 164 | `0ff489d` | Measure a fused stage | PROGRESS entry 164 |
 | 165 | `42bf02b` | Explain fusing | PROGRESS entry 165 |
+| 166 | `ef5fda1` | Look _make up once per partition | [061](061-make-once.md) |
+| 167 | `c513afb` | Measure looking _make up once | PROGRESS entry 167 |
