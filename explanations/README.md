@@ -159,3 +159,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 144 | `a9dbff9` | Group and reduce records by key | [054](054-group-reduce.md) |
 | 145 | `43eb52b` | Measure grouping and reducing | PROGRESS entry 145 |
 | 146 | `fa18585` | Explain grouping and reducing | PROGRESS entry 146 |
+| 147 | `dcf37e3` | Join two Datasets by key | [055](055-join.md) |
+| 148 | `9f56e14` | Measure the join | PROGRESS entry 148 |

@@ -1529,6 +1529,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **The join alone takes 35.41 ms, 1.02× a plain dict lookup.**
      - **Nearly half of it is in collections.** A nested `(key, (v, w))` output tuple is tracked when it is
        created; a flat one of `str` and `int` is not.
+149. **Explain the join.** `explanations/055-join.md` traces a join of six rows' errors with their slow
+     requests, through the index and each probe, and a self-join whose node reads one parent twice. It
+     covers:
+     - hash, nested-loop and sort-merge joins;
+     - two-clause comprehensions;
+     - why `dict.get` keeps the index free of empty lists;
+     - how `graphlib` counts a repeated parent.
 
 ## Benchmarks
 
