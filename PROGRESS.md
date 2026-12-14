@@ -64,7 +64,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
 | Zero-copy and caps | Done | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61); against `multiprocessing.Queue`, the same wall time at 97.9 MiB and 1.51–1.56× faster at 489.6 MiB, with 1.5× less CPU at both (commit 84, record 019). |
 | Spill and external sort | Done | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). Counting the same log's rows by path, every count equals `uniq -c`'s: with the combiner in 4.68–5.41 s, 16 runs, 7,654 bytes spilled and workers at 15.4–16.4 MiB; without it in 26.56–28.80 s, 576 runs, 11,559,940 bytes and 64.4–67.4 MiB (commits 113–131, record 032). |
-| DAG and stages | Planned | — |
+| DAG and stages | In progress | Checked so far: a hand-built cyclic graph is rejected with the cycle named (commit 138); the reference job's printed plan has three stages (commit 156). Still to come: running stages on workers, each after its parents commit, with results that match `run_local`. |
 | Lineage and speculation | Planned | — |
 | Measure and present | Planned | — |
 
@@ -1597,6 +1597,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      That is milestone 4's first check: three stages. Verified: 80 tests pass, and all 5 seeded bugs are
      caught.
+157. **Mark milestone 4 in progress.** The milestone table lists the two checks that pass: a cycle is
+     rejected and named (commit 138), and the reference job prints three stages (commit 156). It also
+     lists what remains.
 
 ## Benchmarks
 
