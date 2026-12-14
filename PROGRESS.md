@@ -1312,6 +1312,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        `dagrun.sort.map_task`, where a lambda cannot;
      - what the earlier sampling changes;
      - why `run_job` stays in `sort.py`.
+124. **Aggregate a field by key.** `dagrun/aggregate.py`'s
+     `aggregate(path, out, workers, key, op, value)` runs SUM, COUNT, MIN or MAX of an integer field,
+     grouped by another, on `run_job`.
+     - **Map tasks** feed pairs lazily into a `CombineBuffer`, with 1 as the value for COUNT.
+     - **Reduce tasks** write `fold_runs`' output as `key,value` lines, one hash partition per worker,
+       each in key order.
+
+     Rejected: sorting the output across partitions, which would need range bounds sampled over keys.
+
+     Verified: 63 tests pass and all 7 seeded bugs are caught. Its test cycles 300 keys through a
+     buffer that holds 200, so each job spills 51 runs.
 
 ## Benchmarks
 

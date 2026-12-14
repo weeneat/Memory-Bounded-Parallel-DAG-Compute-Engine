@@ -135,3 +135,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 120 | `f293509` | Fold the combiner's runs on the reduce side | [046](046-fold-runs.md) |
 | 121 | `cc010d5` | Explain the reduce's fold | PROGRESS entry 121 |
 | 122 | `c0b7bf9` | Share the sort job's scaffolding as run_job | [047](047-run-job.md) |
+| 123 | `694473e` | Explain the job runner | PROGRESS entry 123 |
