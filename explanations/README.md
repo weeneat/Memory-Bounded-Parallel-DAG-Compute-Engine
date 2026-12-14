@@ -101,3 +101,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 86 | `b05b667` | Explain the queue's cuts | PROGRESS entry 86 |
 | 87 | `5a07669` | Test the writer's short-write check | [034](034-short-write-test.md) |
 | 88 | `2e4f3eb` | Explain the short-write test | PROGRESS entry 88 |
+| 89 | `7fc65ac` | Write and read sorted runs | [035](035-runs.md) |
+| 90 | `8e2b1f9` | Record the runs' speed | PROGRESS entry 90 |

@@ -982,6 +982,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - zstd level 1: 1.7× faster to write and 1.9× to read, but Python 3.14+ only.
 
     Résumé: unchanged; the external sort's end-to-end result will carry a bullet.
+91. **Explain the runs.** `explanations/035-runs.md` traces three log rows through `write_run` and
+    `read_run`. It covers:
+    - the run's bytes: the 4-byte length, zlib's `78 01` header and its Adler-32 trailer;
+    - the system calls: `O_EXCL` from mode `"x"`, one `write` at close and one 128 KiB `read`, and why
+      spill files skip `fsync`;
+    - the generator's `with`, the `:=` operator and the bytecode of `yield from`;
+    - what a reader holds: the parts add up to 356,600 of the 357,724 bytes measured.
+
+    It also shows a gap. A run cut exactly at a block boundary reads as a shorter, valid run. The next
+    code commit closes it.
 
 ## Benchmarks
 
