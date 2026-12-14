@@ -134,6 +134,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 16. **Keep working after each commit.** At the user's request, AGENTS.md no longer stops after each
     commit: work goes straight on to the next change and stops only for a decision that is the user's,
     or when the project is done. Each commit is still verified, measured and logged.
+17. **Run tasks on a pool of forked workers.** In `dagrun/scheduler.py`, `Pool(handler, n)` forks n
+    workers, telling each to close the sockets of the workers before it. `map(tasks)` registers every
+    socket with a `selectors.DefaultSelector` (epoll on Linux), keeps one task in flight per worker
+    and returns results in task order. A failed task raises `TaskFailed` with the worker's traceback,
+    and a dead worker raises `EOFError` instead of hanging. `close()` closes the sockets and reaps
+    every worker. Decision: one task in flight per worker, so no task waits behind a slow one and the
+    coordinator never blocks sending to a busy worker. Rejected: queueing every task up front (a
+    worker blocked sending a big reply and a coordinator blocked sending it more tasks would deadlock)
+    and `multiprocessing.Pool` (forkserver by default in 3.14, plus three helper threads in the
+    coordinator). Verified: 5 tests pass, including a 3 MB reply and a `/proc/<pid>/fd` check that no
+    worker holds the coordinator's end of any pair. All 8 seeded bugs fail them; a timer that
+    interrupts every 10 s turns the two that hang into failures.
 
 ## Benchmarks
 
