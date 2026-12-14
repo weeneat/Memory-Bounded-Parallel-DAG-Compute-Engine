@@ -780,6 +780,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     Another test counts lookups: 2,533 for 20,000 records. All nine seeded bugs are caught. One makes
     the cut never end. Its first run filled /dev/shm with 3.1 GB of empty blocks, so the test now
     stops after one slice per record, plus one, using `islice`.
+77. **Record the cuts.** `perf/017-cuts.md` times `cuts` on the 2,176,388 log rows, on CPU 3:
+    - 43.6–45.0 ms, 20.0–20.7 ns a row, 3.0–3.1× faster than a loop over every row;
+    - 1.61–1.73× the practical, one `sum(map(len, rows))` at 25.9–27.1 ms;
+    - 3.8–3.9× the ideal of reading every row from DRAM once, 11.5 ms (an estimate).
+
+    Stepping looks up 3.5 records a block and costs 0.8–2.3 ms. The slice made for each block costs
+    15.6–17.3 ms: it adds to and subtracts from each row's reference count.
 
 ## Benchmarks
 
@@ -817,3 +824,4 @@ quiet-host values are the rows marked "quiet".
 | `4526ece` | The same five times, 489.6 MiB | 2.494–2.578 s, CPU 4.11–4.29 s; 1.228–1.243 s, CPU 1.72–1.74 s | 281.0 ms; 228 ms (est.) | 0.679 s; 0.504 s | [015](perf/015-transfer.md) |
 | `594c24b` | Pack the 2,176,388 log rows into marshalled blocks, then read them back, one core | 299.1–300.4 ms and 66.9–67.5 ms; 1.34× and 5.53–5.54× `ebd4160` in the same process | 51.2 ms and 18.9 ms | 115.9–116.0 ms and 53.8–55.7 ms | [016](perf/016-marshal-blocks.md) |
 | `594c24b` | Move 97.9 MiB of log rows by descriptor, CPUs 2 and 3; queue alongside | 0.365–0.379 s, CPU 0.36–0.38 s; queue 0.232–0.235 s | 76.2 ms | 0.172 s | [016](perf/016-marshal-blocks.md) |
+| `b3f5872` | Cut the 2,176,388 log rows into 1,734 blocks with `cuts`, CPU 3 | 43.6–45.0 ms, 3.0–3.1× a loop over every row | 11.5 ms (est.) | 25.9–27.1 ms | [017](perf/017-cuts.md) |
