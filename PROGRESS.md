@@ -185,6 +185,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 23. **Explain the benchmark harness.** `explanations/002-benchmark-harness.md` walks through commits 4
     and 5: `make_log` from seed 7 to a 481,954-byte first batch, `machine_state`, `bench` and the
     ceiling, floor and ours of `bench/splits.py`.
+24. **Explain block reads.** `explanations/003-block-reads.md` walks through commit 6 with `CHUNK`
+    patched to 8 bytes: a 14-byte file becomes two blocks and four lines, and a long line is read
+    whole but never past its range's end. It names the five seeded bugs the tests catch.
 
 ## Benchmarks
 

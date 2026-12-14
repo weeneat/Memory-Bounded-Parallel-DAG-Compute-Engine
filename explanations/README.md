@@ -35,3 +35,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 20 | `81f70a9` | Re-measure the host and the earlier records on a quiet host | PROGRESS entry 20; perf 007 |
 | 21 | `740f837` | Explain every commit | PROGRESS entry 21 |
 | 22 | `6c2eefb` | Explain the input splits | PROGRESS entry 22 |
+| 23 | `9b533da` | Explain the benchmark harness | PROGRESS entry 23 |
