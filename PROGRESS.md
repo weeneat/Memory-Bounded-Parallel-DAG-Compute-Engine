@@ -1226,6 +1226,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Two improvements that depart from DESIGN.md are left to the user. Milestone 3 stays open for the
      combiner. Résumé: the sort bullet moves to 2 GiB.
+112. **Explain the sort benchmark.** `explanations/042-sort-benchmark.md` traces a 64 MiB run. It covers:
+     - why GNU sort gets `-S 256M -T work --parallel=4` and `LC_ALL=C`;
+     - why outputs are hashed and deleted;
+     - how `wait4` gives one child's usage where `RUSAGE_CHILDREN` gave the largest child's,
+       309.9 MiB;
+     - why a child's `ru_maxrss` keeps its parent's high-water mark across `exec`.
 
 ## Benchmarks
 
