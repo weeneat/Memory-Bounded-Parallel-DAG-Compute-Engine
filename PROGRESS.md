@@ -1341,6 +1341,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Verified: 64 tests pass and all 7 seeded bugs are caught. Catching the last needed a 20,000-pair
      spill in the test.
+127. **Explain the pair buffer.** `explanations/049-pair-buffer.md` traces five pairs through a spill. It
+     covers:
+     - what a held pair is made of, with CPython's shared small ints explaining COUNT's 28 bytes less;
+     - why `clear()` comes before the sorts;
+     - why a stable sort by key keeps each key's arrival order.
 
 ## Benchmarks
 
