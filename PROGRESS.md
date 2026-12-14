@@ -23,6 +23,12 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   cap becomes a reported task failure: four workers run CPU-bound tasks 3.6–3.8× faster than one
   process, within 0–4% of free-running processes, and the tests catch 37 of 38 deliberately seeded
   bugs.
+- Made shared-memory cleanup crash-safe. Every `/dev/shm` segment is named after its coordinator's
+  pid, so a coordinator deletes its own segments when it finishes, fails, or gets Ctrl-C or SIGTERM:
+  1,000 segments of 64 KiB in 7.4–7.5 ms, within 1.10× of the cheapest CPython. Each startup removes
+  the segments of dead coordinators. Readers map one 64 KiB block at a time, so a memory-capped reader
+  that cannot map one fails its task and leaves the segment intact. The tests catch all 15 bugs seeded
+  into this code.
 - Diagnosed a parallel word count's 1.85–1.96× four-core ceiling with clock sampling, contention
   experiments and a C baseline: the laptop's clock falls from 4.6 to 3.0 GHz under sustained load, and
   four 3.1 MB hash tables overflow the shared 12 MiB L3 (+38% cycles per word), while the engine's
@@ -565,6 +571,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - the handler left in place;
     - exiting with `os._exit` on `SIGTERM`;
     - deleting the parent's segments.
+62. **Record the perf of the coordinator's cleanup.** A coordinator inside `owned()` holds 1,000
+    segments of 64 KiB and gets `SIGTERM`. 7.4–7.5 ms after the `kill`, it has been reaped and its
+    segments are gone. That is 1.08–1.10× the cheapest Python, a handler that deletes and exits, and
+    about 1.2× the ideal of 6.2 ms (an estimate).
+    - Ctrl-C costs the same.
+    - After `SIGKILL`, the next startup's sweep takes 7.6–7.7 ms.
+    - Entering and leaving `owned()` costs 9 µs.
+
+    Finding: a signal that lands just before a blocking call is handled only when the call ends.
+    - It hit 2 of 28 `SIGTERM` timings in a first run.
+    - It hit 101–116 of 200 trials when the child blocks in `time.sleep` on another CPU, but only 1
+      of 200 when it blocks in `epoll_wait`.
+
+    Decision: keep `owned()`, and give milestone 3's event loop a `signal.set_wakeup_fd` socket. The
+    résumé gains a bullet on segment cleanup. Perf: [014](perf/014-owned-cleanup.md).
 
 ## Benchmarks
 
@@ -597,3 +618,4 @@ quiet-host values are the rows marked "quiet".
 | `f8256be` | Round trip of a task past its worker's 283 MiB cap, CPUs 2 and 4 | 181.2 µs, as for any failed task | 4–5 µs (est.) | 7.64 µs | [012](perf/012-worker-cap.md) |
 | `45d8f24` | Delete one coordinator's 1,000 segments of 64 KiB, CPU 3 | 7.00–7.01 ms | 5.95–6.20 ms | 6.31–6.42 ms | [013](perf/013-segment-sweep.md) |
 | `45d8f24` | Startup sweep of `/dev/shm` holding 1,000 segments of a running coordinator, CPU 3 | 0.357–0.360 ms | about 0.08 ms (est.) | 0.357–0.360 ms (ours) | [013](perf/013-segment-sweep.md) |
+| `8411049` | `SIGTERM` to a coordinator holding 1,000 segments of 64 KiB, until it is reaped and they are gone, CPU 3 | 7.38–7.48 ms | about 6.2 ms (est.) | 6.83–6.84 ms | [014](perf/014-owned-cleanup.md) |
