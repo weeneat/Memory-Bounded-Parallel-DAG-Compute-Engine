@@ -34,7 +34,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
-| Zero-copy and caps | Planned | — |
+| Zero-copy and caps | In progress | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56). |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
 | Lineage and speculation | Planned | — |
@@ -467,6 +467,24 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It covers soft and hard limits: raising the cap back fails with `ValueError`. It also explains why
     the cap is set after the fork, why `RLIMIT_AS` and not `RLIMIT_DATA` or a cgroup, and the seven
     seeded bugs.
+56. **Test that a capped reader leaves a segment it cannot map whole.** A new worker test writes a
+    32 MiB record and then a 5-byte one, which lands 32 MiB into the segment. It runs `read_block` in a
+    worker capped 16 MiB above this process's size.
+    - The small block is read, because `read_block` maps only that block's page.
+    - The 32 MiB block fails with `OSError: [Errno 12] Cannot allocate memory`, reported as a failed
+      task.
+    - The segment is left whole: the coordinator then reads the 32 MiB record back. The test's
+      cleanup unlinks the file, which would fail if the reader had deleted it.
+
+    No code changed: `read_block` already maps one block and lets the `OSError` through. Decision:
+    test with a real cap and a real segment. Rejected: making a mocked `mmap.mmap` raise `ENOMEM`. It
+    would not show that the cap is what refuses the map, nor that a small block's map fits under it.
+
+    Verified: 27 tests pass, and no `dagrun-*` segment is left. The new test catches three seeded bugs
+    in `read_block`:
+    - deleting the segment when the map fails;
+    - returning no records instead of failing;
+    - mapping from the segment's start, which makes even the small block fail.
 
 ## Benchmarks
 

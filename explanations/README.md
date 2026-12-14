@@ -67,3 +67,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 52 | `6ec61ce` | Explain the C block reader | PROGRESS entry 52 |
 | 53 | `f8256be` | Cap each worker's address space | [021](021-worker-cap.md) |
 | 54 | `3734f97` | Record the perf of the worker cap | PROGRESS entry 54; perf 012 |
+| 55 | `aba09b9` | Explain the worker cap | PROGRESS entry 55 |

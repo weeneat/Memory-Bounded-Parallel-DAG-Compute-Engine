@@ -5,6 +5,7 @@ import signal
 import unittest
 
 from dagrun.ipc import Receiver, send
+from dagrun.shm import SHM, BlockWriter, read_block
 from dagrun.workers import start_worker
 
 
@@ -81,3 +82,20 @@ class WorkerTest(unittest.TestCase):
         self.assertIn("MemoryError", replies[1][2])
         self.assertEqual(replies[2], (2, True, ((cap, cap), 1000)))
         self.assertEqual(resource.getrlimit(resource.RLIMIT_AS), before)  # the coordinator's is unchanged
+
+    def test_a_capped_reader_that_cannot_map_a_block_fails_and_leaves_the_segment_whole(self):
+        writer = BlockWriter(f"dagrun-{os.getpid()}-test-capped-reader")
+        self.addCleanup(os.unlink, os.path.join(SHM, writer.name))  # fails if the reader deleted it
+        writer.write(b"x" * (32 * 2**20))  # too long to share a block: a 32 MiB block of its own
+        writer.write(b"small")  # 32 MiB into the segment: readable only by mapping just its block
+        big, small = writer.close()
+        pid, sock = self.start(read_block, cap=vm_size() + 16 * 2**20)  # room to serve, not to map big
+        send(sock, (0, small))
+        send(sock, (1, big))
+        replies, receiver = [], Receiver(sock)
+        while len(replies) < 2:
+            replies += receiver.receive()
+        self.assertEqual(replies[0], (0, True, [b"small"]))
+        self.assertEqual(replies[1][:2], (1, False))
+        self.assertIn("OSError: [Errno 12] Cannot allocate memory", replies[1][2])
+        self.assertEqual(read_block(big), [b"x" * (32 * 2**20)])  # whole, for a reader with room
