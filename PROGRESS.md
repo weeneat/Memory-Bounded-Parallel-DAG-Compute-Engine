@@ -1331,6 +1331,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      On the 64 MiB log, all 300 counts equal `gnusort | uniq -c`'s, from 16 runs of 7,064 bytes.
      Workers peaked at 13.6–14.3 MiB.
+126. **Hold pairs without a combiner.** `PairBuffer` keeps every `(key, value)` pair as it arrives.
+     - **It charges each pair its key's length plus `PAIR`,** 160 bytes, and spills before 80% of the
+       budget.
+     - **Each spill writes one run per crc32 partition,** stable-sorted by key, so equal keys keep the
+       order they came in.
+     - **`PAIR` was measured as `ENTRY` was:** 125.5–157.4 bytes at the spill's peak for 0.1–1 million
+       pairs, with `VmSwap` at 0.
+
+     Verified: 64 tests pass and all 7 seeded bugs are caught. Catching the last needed a 20,000-pair
+     spill in the test.
 
 ## Benchmarks
 

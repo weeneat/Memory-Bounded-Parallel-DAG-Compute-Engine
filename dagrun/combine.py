@@ -1,4 +1,4 @@
-"""The map-side combiner: partial aggregates by key, spilled as sorted runs of (key, partial) pairs."""
+"""The map side of a keyed fold: pairs held as partials by key, or unfolded, spilled as sorted runs."""
 
 import functools
 import heapq
@@ -11,6 +11,9 @@ from dagrun.shuffle import read_run, write_run
 # What a held entry costs beyond its key's length, measured at 148-168 bytes for 0.1-2 million keys: its
 # dict slot, the key's object header, a float or an int below 2**60, and 28-36 bytes while it spills
 ENTRY = 170
+# What a held unfolded pair costs beyond its key's length, measured at 125-157 bytes for 0.1-1 million
+# pairs: its tuple, the key's object header, an int partial, its list slot and 8 bytes while it spills
+PAIR = 160
 
 
 def bound(pair):
@@ -50,6 +53,36 @@ class CombineBuffer:
                 path = f"{self.prefix}-{len(self.runs)}"
                 self.runs.append((partition, path, write_run(path, [(k, entries[k]) for k in keys], bound)))
         entries.clear()
+        self.held = 0
+
+
+class PairBuffer:
+    """A map task's (key, value) pairs, held as they come, unfolded, as a job without a combiner holds
+    them, and spilled like a CombineBuffer's partials, equal keys in the order they came."""
+
+    def __init__(self, prefix, budget, partitions):
+        self.prefix, self.limit, self.partitions = prefix, budget * 4 // 5, partitions
+        self.pairs, self.held, self.runs = [], 0, []  # runs: (partition, path, size), in spill order
+
+    def extend(self, pairs):
+        """Hold each pair, first spilling if it would take the charge past the limit."""
+        for pair in pairs:
+            if self.held + len(pair[0]) + PAIR > self.limit and self.pairs:
+                self.spill()
+            self.pairs.append(pair)
+            self.held += len(pair[0]) + PAIR
+
+    def spill(self):
+        """Write the pairs as one run per hash partition, sorted by key, and drop them."""
+        parts = [[] for _ in range(self.partitions)]
+        for pair in self.pairs:
+            parts[zlib.crc32(pair[0]) % self.partitions].append(pair)
+        self.pairs.clear()
+        for partition, pairs in enumerate(parts):
+            if pairs:
+                pairs.sort(key=operator.itemgetter(0))  # stable: equal keys keep the order they came in
+                path = f"{self.prefix}-{len(self.runs)}"
+                self.runs.append((partition, path, write_run(path, pairs, bound)))
         self.held = 0
 
 
