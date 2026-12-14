@@ -1361,6 +1361,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      The outputs are byte for byte the same. It also explains why the first test could not tell the
      buffers apart.
+130. **Measure folding and spilling (record 029).** `e812b46`'s code was measured on a quiet CPU 3.
+     - **Folding 2,176,388 log pairs of 300 keys:** 239.4 ms. That is 6.36× the C word count's rate
+       (est.), and 1.26× a `try`/`except KeyError` fold.
+     - **The `try` fold makes one hash probe fewer per fold,** but raising costs about 100 ns per new
+       key. With 1,000,000 distinct keys it takes 1.70× as long as ours. It wins only while fewer than
+       18% of pairs bring a new key.
+     - **Spilling 1,000,000 keys:** 1,204 ms. That is 3.27× an ideal of zlib, crc32, a C sort and
+       framing (est.), and 1.03× sorting all the keys once.
+
+     Decision: keep the `in` test, which is never the slowest and stays within 1.26× of the fastest.
+     Rejected: `try`/`except` (1.70× on new keys), and `dict.get` with a sentinel (7% faster on folds,
+     12% slower on new keys).
 
 ## Benchmarks
 
@@ -1414,3 +1426,4 @@ quiet-host values are the rows marked "quiet".
 | `1cf9f59` | `vm_size()`, the budget check's cost, CPU 3 | 15.82 µs [15.65–16.46] | 2.5 µs (est.) | 2.82 µs, raw `statm` | [026](perf/026-budget-check.md) |
 | `f657291` | `bench.sort`: `external_sort` of the 2 GiB log, 4 workers capped at 128 MiB, CPUs 2–5 | 25.26–25.42 s (bench); 23.47–24.45 s (probe); 352 runs, 459,531,546 bytes; workers ≤ 66.9 MiB | 8.75–9.41 s (est.) | 24.39–24.48 s, `multiprocessing` | [027](perf/027-milestone-3-sort.md) |
 | `8efbe2e` | `write_run` of 1,000,000 sorted `(key, int)` pairs, and of record 020's 2,176,388 rows, CPU 3 | 185.2–186.0 ms, 3,517,062 bytes; rows 667.1–675.7 ms | 105.0–106.1 ms (est.); rows 502.2–506.1 ms (est.) | 183.4–184.3 ms, sizes first; rows 667.7–676.1 ms at `1cf9f59` | [028](perf/028-pair-runs.md) |
+| `e812b46` | `CombineBuffer.extend` over 2,176,388 log pairs of 300 keys; `spill` of 1,000,000 keys, CPU 3 | 239.4 ms [238.4–241.0]; spill 1,204.2 ms [1,195.7–1,219.0] | 37.7 ms (est.); spill 368.3 ms (est.) | 190.2 ms, `try`/`except`; spill 1,167.6 ms, one sort | [029](perf/029-combine-buffer.md) |
