@@ -1453,6 +1453,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Rejected: a hand-written depth-first search. `graphlib` does the same in the standard library,
      iteratively, with no recursion limit. Verified: 70 tests pass, and all 5 seeded bugs are caught.
+139. **Measure ordering a plan (record 035).** `order` takes 12.40 µs for the reference job's seven
+     operators and 8.75 ms for a 5,001-node chain, about 1.75 µs a node.
+     - **Against hand-written orderings:** a depth-first search takes 1.76 µs for the seven, but it is
+       quadratic on the chain. Kahn's algorithm takes 3.15 µs and 2.12 ms.
+     - **Why `graphlib` costs more:** it makes an object per node and always searches for a cycle
+       before ordering.
+
+     Decision: keep `graphlib`. Ordering is 3 parts in a million of record 032's job, and `graphlib`
+     names the cycle.
 
 ## Benchmarks
 
@@ -1512,3 +1521,4 @@ quiet-host values are the rows marked "quiet".
 | `502819f`, `f1c7d20` | `aggregate` COUNT by path of the 2 GiB log, 4 workers capped at 128 MiB, with and without the combiner, CPUs 2–5 | 4.68–5.41 s; without, 26.56–28.80 s; probes 4.36–4.59 s | 0.99 s from the drive; 0.59 s in the probes' cache state (est.) | 2.88–2.90 s, four forked `Counter`s | [032](perf/032-milestone-3-aggregate.md) |
 | `c0b7bf9` | `external_sort` of the 256 MiB log through `run_job`, against `cc010d5`, CPUs 2–5 | 2,468.1 ms [2,416.5–2,508.8]; before, 2,450.9 ms [2,419.1–2,496.5] | 1,117.6 ms (est., record 025) | 2,448.9 ms (record 025) | [033](perf/033-run-job.md) |
 | `4b9ff81` | `PairBuffer.extend` and `spill` of 2,176,388 log pairs, CPU 3 | 217.1 ms [214.1–218.3]; spill 1,536.1 ms [1,527.7–1,558.7] | 24.0 ms (est.); spill ≤ 592.6 ms (est.) | 179.3 ms, locals; spill 1,409.0 ms, a dict of partitions | [034](perf/034-pair-buffer.md) |
+| `4ba1003` | `order` of the reference job's 7-node plan, and of a 5,001-node chain, CPU 3 | 12.40 µs [12.36–12.77]; 8,745 µs [8,695–8,866] | 0.035 µs; 25 µs (est.) | 1.76 µs, depth-first; 2,124 µs, Kahn's | [035](perf/035-plan-order.md) |
