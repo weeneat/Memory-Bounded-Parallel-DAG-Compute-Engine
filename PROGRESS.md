@@ -1536,6 +1536,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - two-clause comprehensions;
      - why `dict.get` keeps the index free of empty lists;
      - how `graphlib` counts a repeated parent.
+150. **Write a Dataset to a CSV file.** `write(path)` runs the plan and writes each record as one line,
+     through the standard `csv` module.
+     - **Lines end in `\n`,** as `read_csv` splits them.
+     - **A field holding a comma, quote or line break is quoted,** so `csv.reader` reads it back.
+     - **The file is replaced, not appended to.**
+
+     Every operator in DESIGN's reference job now has a local reference. Rejected:
+     - joining fields with commas by hand, which corrupts a field that holds one;
+     - writing to a temporary file and renaming it, which waits for the parallel writer and its crash
+       recovery.
+
+     Verified: 77 tests pass, and all 7 seeded bugs are caught. A first run let an appending writer
+     survive, so the test now starts from a longer, stale file.
 
 ## Benchmarks
 

@@ -1,6 +1,7 @@
 """The plan of a job: operators as nodes of a graph, checked for cycles and ordered parents first."""
 
 import collections
+import csv
 import functools
 import graphlib
 import itertools
@@ -76,6 +77,12 @@ class Dataset:
     def collect(self):
         """Run the plan and return this Dataset's records as a list."""
         return run_local(self.node)
+
+    def write(self, path):
+        """Run the plan and write this Dataset's records to path as CSV, one line per record: each record a
+        sequence of fields, str() of each, quoted where a field holds a comma, quote or line break."""
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f, lineterminator="\n").writerows(run_local(self.node))
 
 
 def read_local(node):  # empty lines are skipped, as a map task skips them

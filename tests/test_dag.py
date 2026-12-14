@@ -1,4 +1,5 @@
 import collections
+import csv
 import operator
 import os
 import tempfile
@@ -105,3 +106,23 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(sorted(counts.values()), [1, 1, 2, 3, 6, 7])
         self.assertEqual(len(joined), sum(n * n for n in counts.values()))
         self.assertTrue(all((k, (v, v)) in joined for k, v in pairs.collect()))
+
+    def test_write_puts_the_reference_job_s_counts_in_a_file_one_line_each(self):
+        out = os.path.join(os.path.dirname(self.path), "errors_by_path.csv")
+        with open(out, "w") as f:
+            f.write("a stale line, longer than the output\n" * 100)  # replaced, not appended to
+        (Dataset.read_csv(self.path, self.columns).filter(lambda r: r.status.startswith("5"))
+         .map(lambda r: (r.path, 1)).group_by_key().reduce(SUM).sort_by(lambda kv: (-kv[1], kv[0]))
+         .write(out))
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), b"/api/items/8,36\n/api/items/7,32\n/api/items/6,16\n/api/items/5,8\n"
+                                       b"/api/items/4,4\n/api/items/2,2\n/api/items/3,2\n")
+
+    def test_write_quotes_a_field_that_holds_a_comma_or_a_quote_so_csv_reads_it_back(self):
+        out = os.path.join(os.path.dirname(self.path), "quoted.csv")
+        rows = Dataset.read_csv(self.path, self.columns).filter(lambda r: r.path.endswith("/0"))  # row 0
+        rows.map(lambda r: (f"{r.path},{r.method}", f'say "{r.status}"', int(r.ms))).write(out)
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), b'"/api/items/0,GET","say ""200""",0\n')
+        with open(out, newline="") as f:
+            self.assertEqual(list(csv.reader(f)), [["/api/items/0,GET", 'say "200"', "0"]])
