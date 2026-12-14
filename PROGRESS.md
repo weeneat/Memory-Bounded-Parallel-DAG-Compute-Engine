@@ -25,6 +25,12 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   cap becomes a reported task failure: four workers run CPU-bound tasks 3.6–3.8× faster than one
   process, within 0–4% of free-running processes, and the tests catch 37 of 38 deliberately seeded
   bugs.
+- Built a zero-copy shuffle transport on `/dev/shm`.
+  - Workers write marshalled 64 KiB record blocks into segments they own and pass `(segment, offset,
+    length)` descriptors. Readers map one block at a time, within their memory caps.
+  - Moving 490 MiB between processes, it is 1.5× faster than `multiprocessing.Queue` and uses 1.5× less
+    CPU. At 98 MiB the wall times tie, with the same CPU saving.
+  - A coordinator that returns, raises, or gets Ctrl-C or SIGTERM leaves no segment behind.
 - Made shared-memory cleanup crash-safe. Every `/dev/shm` segment is named after its coordinator's
   pid, so a coordinator deletes its own segments when it finishes, fails, or gets Ctrl-C or SIGTERM:
   1,000 segments of 64 KiB in 7.4–7.5 ms, within 1.10× of the cheapest CPython. Each startup removes
@@ -42,7 +48,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
-| Zero-copy and caps | In progress | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61). |
+| Zero-copy and caps | Done | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61); against `multiprocessing.Queue`, the same wall time at 97.9 MiB and 1.51–1.56× faster at 489.6 MiB, with 1.5× less CPU at both (commit 84, record 019). |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
 | Lineage and speculation | Planned | — |
@@ -897,6 +903,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     every row of every pass: a row too many, a row a list, the last list dropped. Putting each pass
     as one list survives. It delivers every row, and only the benchmark shows the change of batch
     size. The cut's own boundaries are `cuts`' tests.
+85. **Record milestone 2's transfer comparison.** `perf/019-transfer-comparison.md` runs
+    `bench.transfer` three times at `2d8b6a7`, with both methods carrying the same lists.
+
+    | Size | Wall time | CPU |
+    | --- | --- | --- |
+    | 97.9 MiB | the same: 0.177–0.182 s by descriptor, 0.177–0.179 s by queue | 1.53–1.55× less |
+    | 489.6 MiB | 1.51–1.56× faster: 0.605–0.626 s against 0.941–0.944 s | 1.51–1.53× less |
+
+    - The descriptor method is 1.03–1.09× its `pread` prototype and 2.2–2.4× its C ideal.
+    - The socket stream is still faster between two running processes, at 0.098 and 0.489 s. The
+      record and DESIGN.md say why the shuffle keeps `/dev/shm`: map output must outlive its task,
+      serve several reducers, bypass the coordinator and stay outside the workers' caps.
+
+    Milestone 2 is done. DESIGN.md's step 4 now names the marshal format and gives each reduce
+    partition blocks of its own. The résumé gains a bullet on the transport.
 
 ## Benchmarks
 
@@ -938,3 +959,5 @@ quiet-host values are the rows marked "quiet".
 | `9ac3414` | Pack the 2,176,388 log rows into blocks as whole lists, one core | 110.8–111.9 ms; 2.62–2.64× `b3f5872`, 3.5–3.6× `ebd4160` in the same process | 51.2 ms | 111.1–111.2 ms | [018](perf/018-whole-lists.md) |
 | `9ac3414` | Move 97.9 MiB of log rows by descriptor, CPUs 2 and 3; queue alongside | 0.180 s, CPU 0.18 s; queue 0.230–0.233 s, CPU 0.33 s | 76.2 ms | 0.169 s | [018](perf/018-whole-lists.md) |
 | `9ac3414` | The same five times, 489.6 MiB | 0.616–0.621 s, CPU 0.96 s; queue 1.217–1.238 s, CPU 1.73–1.75 s | 281.0 ms | 0.605 s | [018](perf/018-whole-lists.md) |
+| `2d8b6a7` | Move 97.9 MiB of log rows, CPUs 2 and 3: by descriptor; by `multiprocessing.Queue`, both cut alike | 0.177–0.182 s, CPU 0.18 s; 0.177–0.179 s, CPU 0.27–0.28 s | 76.2 ms; 45.6 ms (est.) | 0.166 s; 0.098 s | [019](perf/019-transfer-comparison.md) |
+| `2d8b6a7` | The same five times, 489.6 MiB | 0.605–0.626 s, CPU 0.93–0.96 s; 0.941–0.944 s, CPU 1.43–1.45 s | 281.0 ms; 228 ms (est.) | 0.600 s; 0.489 s | [019](perf/019-transfer-comparison.md) |

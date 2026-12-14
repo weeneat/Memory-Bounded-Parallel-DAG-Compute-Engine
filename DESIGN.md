@@ -39,6 +39,8 @@ The reference job counts server errors per path, most frequent first:
    run per reduce partition to the spill directory.
 4. At task end the remaining entries go into 64 KiB blocks of length-prefixed records inside a `/dev/shm`
    segment the worker owns, or into one more run file once the host-wide shared-memory budget is spent.
+   Each block is one list in `marshal`'s format 2, and each reduce partition's entries get blocks of
+   their own.
    The completion message carries descriptors only, such as `("dagrun-7-w1-s0p3a0", 131072, 65536)`.
    The coordinator commits the first successful attempt of each partition and records its lineage:
    input range, attempt and owning worker.
@@ -89,6 +91,13 @@ Measured on this host while writing the design (CPython 3.14.4, Linux 7.0, 128 M
   a 256 MiB segment failed with ENOMEM, and CPython's error path (`multiprocessing/shared_memory.py`,
   lines 118–119) then deleted the segment for every process, even with `track=False`. Opening
   `/dev/shm/<name>` and mapping a 64 KiB window worked under the same cap.
+- **Pack and parse whole blocks in C, and keep `/dev/shm` though a stream is faster.**
+  - Per-record Python cost 183–185 ns a row to write blocks and 171–172 ns to read them. `marshal`'s
+    format 2, with blocks cut by guess and step, costs 51–53 and 30 ns (records 016–018).
+  - Moving 490 MiB, descriptors then beat `multiprocessing.Queue` 1.5× on wall time and on CPU.
+  - Between two running processes, marshalled lists through a socket pair are faster still (record
+    019). The shuffle keeps `/dev/shm` all the same: map output must outlive its task, serve several
+    reducers, bypass the coordinator and stay outside the workers' caps.
 - **Handle both kinds of memory failure.** Past the `RLIMIT_AS` cap, `bytearray(200 MiB)` raised
   `MemoryError` and the worker kept running. Under `systemd-run --user --scope -p MemoryMax=64M
   -p MemorySwapMax=0`, an allocation of the same size got the process SIGKILLed (exit 137). Without
