@@ -1693,6 +1693,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Against the ideal:** 18.4× an estimated 7.9 ns a key in C, from `crc32`'s measured 4.50 GB/s.
      - `int` keys cost 183.4 ns, since `str()` builds a string.
      - **Decision: keep the function.** It costs 14.5 ms against the fused stage's 183 ms.
+171. **Explain placing keys.** `explanations/062-place.md` traces eight keys through `str()`, UTF-8, `crc32`
+     and `% 4`, with `hash()` under two seeds beside them. `/api/orders` lands in partition 2, as in
+     DESIGN. It covers:
+     - hash randomization (SipHash-1-3 keyed per interpreter, numbers exempt), and why forked workers agree
+       but separate runs do not;
+     - `str()` against `repr()`;
+     - the one-type limit (`1`, `1.0` and `True`);
+     - `subprocess.run` with an environment, and `ast.literal_eval`.
 
 ## Benchmarks
 

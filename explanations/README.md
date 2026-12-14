@@ -181,3 +181,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 166 | `ef5fda1` | Look _make up once per partition | [061](061-make-once.md) |
 | 167 | `c513afb` | Measure looking _make up once | PROGRESS entry 167 |
 | 168 | `2384d05` | Explain looking _make up once | PROGRESS entry 168 |
+| 169 | `200ce94` | Place keys in hash partitions the same in every process | [062](062-place.md) |
+| 170 | `db270d9` | Measure placing keys | PROGRESS entry 170 |
