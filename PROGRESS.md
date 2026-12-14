@@ -1111,6 +1111,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      lines into the same bytes as `sorted`, including two empty lines and a last line without a newline.
      Nine of ten seeded bugs are caught. The tenth removed a check that could never matter, so the
      check was deleted.
+102. **Record the sort tasks' speed.** `perf/024-sort-tasks.md` runs the tasks in one process on CPU 3.
+     - **`map_task`** reads and spills the first 100 MiB of the log under a 64 MiB budget in 1,743.0–
+       1,743.3 ms. That is 1.008–1.018× the same work written by hand, and 1.50–1.51× the ideal (an
+       estimate). Reading and splitting are 7% of it.
+     - **The four `reduce_task`s** take 734.1–736.6 ms, as in record 023.
+     - **`sample_bounds`** takes 13.7–15.6 ms, 1.16–1.18× sampling through `mmap`. That is 2 ms per job,
+       not worth the change.
+     - **The sampled bounds balance the four parts** to within 3.5% of their mean.
+
+     Résumé: unchanged.
 
 ## Benchmarks
 
@@ -1158,3 +1168,5 @@ quiet-host values are the rows marked "quiet".
 | `85c2fda` | The same with the end marker; `7fc65ac` alongside | 655.1–670.7 ms and 262.2 ms; 0.993–1.006× and 1.000–1.002× `7fc65ac` | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [021](perf/021-end-marker.md) |
 | `d0982fb` | Spill the 2,176,388 log rows, as 801 block lists, under a 64 MiB budget into four range partitions, CPU 3 | 1,585.1–1,586.8 ms; 20 runs, 22,492,121 bytes | 1,140.4–1,141.5 ms (est.) | 1,572.7–1,576.6 ms | [022](perf/022-spill-buffer.md) |
 | `17ce72a` | Merge record 022's 20 runs as four reduce tasks and write the 104,857,557 sorted bytes, CPU 3 | 732.1–741.9 ms | 414.4–414.6 ms (est.) | 427.5–432.7 ms, block-wise | [023](perf/023-merge.md) |
+| `ef75910` | One map task over the first 100 MiB of the log, 64 MiB budget, sampled bounds, CPU 3 | 1,743.0–1,743.3 ms; 20 runs, 22,493,913 bytes | 1,157.1–1,158.2 ms (est.) | 1,713.0–1,729.4 ms | [024](perf/024-sort-tasks.md) |
+| `ef75910` | `sample_bounds`: 10,000 samples of the 256 MiB log, CPU 3 | 13.74–15.6 ms | 6.6 ms (est.) | 11.81–11.89 ms, by `mmap` | [024](perf/024-sort-tasks.md) |
