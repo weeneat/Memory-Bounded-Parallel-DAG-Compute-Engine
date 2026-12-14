@@ -110,3 +110,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 95 | `d0982fb` | Hold records and spill them sorted | [037](037-spill-buffer.md) |
 | 96 | `f820148` | Record the spill buffer's speed | PROGRESS entry 96 |
 | 97 | `2ab70b9` | Explain the spill buffer | PROGRESS entry 97 |
+| 98 | `17ce72a` | Merge runs and write lines | [038](038-merge.md) |
+| 99 | `19b86ee` | Record the merge's speed | PROGRESS entry 99 |

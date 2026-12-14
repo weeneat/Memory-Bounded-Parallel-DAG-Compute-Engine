@@ -1086,6 +1086,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     to the user.
 
     Résumé: unchanged.
+100. **Explain the merge.** `explanations/038-merge.md` follows `heapq.merge`'s own source through three
+     runs, one of them empty.
+     - The empty run gets no heap entry.
+     - Equal records leave in path order, which the entry's `order` decides.
+     - The last stream is handed out by `yield from next.__self__`.
+
+     Its `strace` shows that no run opens until the first record is asked for, and that each run
+     closes as it ends. A second trace shows `write_lines` writing batches over 128 KiB directly, with
+     a 1-byte `write` for the newline between them.
 
 ## Benchmarks
 
