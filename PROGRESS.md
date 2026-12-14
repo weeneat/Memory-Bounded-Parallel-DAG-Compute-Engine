@@ -674,6 +674,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - the last block skipped;
     - either socket left open;
     - no end marker.
+69. **Explain the descriptor method.** `explanations/027-descriptor-method.md` traces 40 rows of 5,000
+    bytes sent twice by descriptor. Each pass makes blocks of 13, 13, 13 and 1 rows at offsets rounded
+    up to 4,096. Under `strace -f`:
+    - the producer writes the second pass while the coordinator maps and reads the first;
+    - one `recvfrom` returns two frames;
+    - each segment is unlinked once read.
+
+    It covers the main block's transposes and interleaving, the benchmark's result (the queue wins
+    3.4–3.5× on wall time at 100 MiB) and the six seeded bugs.
 
 ## Benchmarks
 
