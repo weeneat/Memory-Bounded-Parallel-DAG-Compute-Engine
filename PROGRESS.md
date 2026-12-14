@@ -182,6 +182,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 22. **Explain the input splits.** `explanations/README.md` maps each commit to its explanation, and
     `explanations/001-input-splits.md` walks through commit 3 from `split_ranges` on an 8-byte file.
     Each worked example, including the question's answer, was run against the code.
+23. **Explain the benchmark harness.** `explanations/002-benchmark-harness.md` walks through commits 4
+    and 5: `make_log` from seed 7 to a 481,954-byte first batch, `machine_state`, `bench` and the
+    ceiling, floor and ours of `bench/splits.py`.
 
 ## Benchmarks
 

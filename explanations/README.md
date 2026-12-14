@@ -34,3 +34,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 19 | `501e4d0` | Record the perf of the pool | PROGRESS entry 19; perf 006 |
 | 20 | `81f70a9` | Re-measure the host and the earlier records on a quiet host | PROGRESS entry 20; perf 007 |
 | 21 | `740f837` | Explain every commit | PROGRESS entry 21 |
+| 22 | `6c2eefb` | Explain the input splits | PROGRESS entry 22 |
