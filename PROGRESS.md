@@ -117,6 +117,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     every `splits` and `ipc` bug is still caught (one rewritten to compile) and 4 of 5 worker bugs
     are. The survivor drops the parent's close of the child's end: CPython closes that socket anyway
     once `start_worker` returns and drops its last reference.
+14. **Benchmark a forked worker's life.** `bench/workers.py` times 7 calls of 200 lives each: a bare
+    `os.fork` and reap; the cheapest raw-socket life (socket pair, fork, one exchange, exit, reap); and
+    `start_worker` running one task until its socket closes. It also counts the children's page faults.
+    Decision: time whole lives, because a job pays for fork, exit and reap once per worker. Rejected:
+    timing `os.fork()` alone, which hides the child's exit and the copy-on-write faults that follow.
 
 ## Benchmarks
 
