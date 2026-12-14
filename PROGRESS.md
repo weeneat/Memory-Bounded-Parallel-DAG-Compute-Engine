@@ -1465,6 +1465,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 140. **Explain ordering a plan.** `explanations/052-plan-order.md` traces the diamond plan through the
      walk, `graphlib`'s counts and successor lists, and Kahn's rounds, then names a three-node cycle.
      It covers identity hashing, explicit stacks against the recursion limit, and `raise ... from None`.
+141. **Build pipelines lazily.** `Dataset` adds a `Node` per method:
+     - `read_csv(path, columns)` gives namedtuple rows of `str` fields;
+     - `map`, `filter` and `sort_by` each add a node reading the last;
+     - `collect()` runs the plan.
+
+     **For now `collect` calls `run_local`.** It applies each operator to all of its input at once, in
+     `order(sink)`. These are the reference results that the parallel runs must match. Decision:
+     operators stay a dict of local functions, so each new operator adds one entry. Verified: 71 tests
+     pass, and all 6 seeded bugs are caught, including one that ran each node eagerly.
 
 ## Benchmarks
 

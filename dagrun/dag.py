@@ -1,5 +1,6 @@
 """The plan of a job: operators as nodes of a graph, checked for cycles and ordered parents first."""
 
+import collections
 import graphlib
 import itertools
 
@@ -30,3 +31,51 @@ def order(sink):
         return list(graphlib.TopologicalSorter(graph).static_order())
     except graphlib.CycleError as error:  # args[1]: the cycle, each node a parent of the next, closed
         raise ValueError("cycle: " + " -> ".join(map(repr, error.args[1]))) from None
+
+
+class Dataset:
+    """A lazy pipeline: each method returns a new Dataset whose node reads this one's, and nothing runs
+    until collect."""
+
+    def __init__(self, node):
+        self.node = node
+
+    @classmethod
+    def read_csv(cls, path, columns):
+        """The rows of the CSV file at path, each a namedtuple of str fields named by columns."""
+        return cls(Node("read_csv", path=path, row=collections.namedtuple("Row", columns)))
+
+    def then(self, op, **args):
+        return Dataset(Node(op, [self.node], **args))
+
+    def map(self, fn):
+        return self.then("map", fn=fn)
+
+    def filter(self, fn):
+        return self.then("filter", fn=fn)
+
+    def sort_by(self, fn):
+        return self.then("sort_by", fn=fn)
+
+    def collect(self):
+        """Run the plan and return this Dataset's records as a list."""
+        return run_local(self.node)
+
+
+def read_local(node):  # empty lines are skipped, as a map task skips them
+    with open(node.args["path"], encoding="utf-8", newline="") as f:
+        return [node.args["row"](*line.split(",")) for line in f.read().split("\n") if line]
+
+
+LOCAL = {"read_csv": read_local,  # each operator over all of its input at once
+         "map": lambda node, records: [node.args["fn"](record) for record in records],
+         "filter": lambda node, records: [record for record in records if node.args["fn"](record)],
+         "sort_by": lambda node, records: sorted(records, key=node.args["fn"])}
+
+
+def run_local(sink):
+    """Run the plan ending at sink in this process and return sink's records: the reference results."""
+    results = {}
+    for node in order(sink):
+        results[node] = LOCAL[node.op](node, *(results[parent] for parent in node.parents))
+    return results[sink]

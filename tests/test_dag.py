@@ -1,6 +1,8 @@
+import os
+import tempfile
 import unittest
 
-from dagrun.dag import Node, order
+from dagrun.dag import Dataset, Node, order
 
 
 class OrderTest(unittest.TestCase):
@@ -38,3 +40,30 @@ class OrderTest(unittest.TestCase):
         for _ in range(5_000):
             node = Node("map", [node])
         self.assertEqual([n.op for n in order(node)], ["read_csv"] + ["map"] * 5_000)
+
+
+class DatasetTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = os.path.join(tmp.name, "access.csv")
+        self.rows = [f"2026-12-07T10:00:{i % 60:02d}Z,GET,/api/items/{i * 7 % 5},{500 + i % 4},{i % 97}"
+                     for i in range(200)]
+        with open(self.path, "w") as f:
+            f.write("\n".join(self.rows) + "\n\n")  # an empty last line is skipped
+        self.columns = ("ts", "method", "path", "status", "ms")
+
+    def test_read_filter_map_and_sort_by_give_what_plain_python_gives(self):
+        calls = []
+        errors = (Dataset.read_csv(self.path, self.columns)
+                  .filter(lambda r: calls.append(r) or r.status.startswith("50"))
+                  .map(lambda r: (r.path, int(r.ms)))
+                  .sort_by(lambda kv: (-kv[1], kv[0])))
+        self.assertEqual((calls, errors.node.op, errors.node.parents[0].op), ([], "sort_by", "map"))  # lazy
+        fields = [row.split(",") for row in self.rows]
+        kept = [(f[2], int(f[4])) for f in fields if f[3].startswith("50")]
+        expected = sorted(kept, key=lambda kv: (-kv[1], kv[0]))
+        self.assertEqual(errors.collect(), expected)
+        self.assertEqual(len(calls), 200)
+        first = Dataset.read_csv(self.path, self.columns).collect()[0]
+        self.assertEqual((first.path, first.status, first._fields), ("/api/items/0", "500", self.columns))
