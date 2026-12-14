@@ -1241,6 +1241,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Verified: 57 tests pass, and all 4 seeded bugs are caught. A first test with pairs of one size
      never reached the shrinking loop, so its second half has longer keys.
+114. **Record the cost of runs of pairs.** `perf/028-pair-runs.md`:
+     - **Bytes are unchanged:** 667.1–675.7 ms, against 667.7–676.1 at `1cf9f59`.
+     - **A million pairs take 185 ms,** 1.76× the ideal (est.). zlib is half of that.
+     - **Precomputing sizes saved 1 ms of the write** and costs 8 bytes a pair. Bisecting prefix sums
+       was 7–9% slower. The lambda stays.
+
+     Résumé: unchanged.
 
 ## Benchmarks
 
@@ -1293,3 +1300,4 @@ quiet-host values are the rows marked "quiet".
 | `2485125` | `external_sort` of the 256 MiB log, 4 workers capped at 128 MiB, 64 MiB budget, CPUs 2–5 | 2,414.0 ms [2,376.0–2,451.4]; 48 runs, 57,764,424 bytes; workers ≤ 66 MiB RSS | 1,116.0–1,117.6 ms (est.) | 2,448.9 ms, `multiprocessing` | [025](perf/025-sort-job.md) |
 | `1cf9f59` | `vm_size()`, the budget check's cost, CPU 3 | 15.82 µs [15.65–16.46] | 2.5 µs (est.) | 2.82 µs, raw `statm` | [026](perf/026-budget-check.md) |
 | `f657291` | `bench.sort`: `external_sort` of the 2 GiB log, 4 workers capped at 128 MiB, CPUs 2–5 | 25.26–25.42 s (bench); 23.47–24.45 s (probe); 352 runs, 459,531,546 bytes; workers ≤ 66.9 MiB | 8.75–9.41 s (est.) | 24.39–24.48 s, `multiprocessing` | [027](perf/027-milestone-3-sort.md) |
+| `8efbe2e` | `write_run` of 1,000,000 sorted `(key, int)` pairs, and of record 020's 2,176,388 rows, CPU 3 | 185.2–186.0 ms, 3,517,062 bytes; rows 667.1–675.7 ms | 105.0–106.1 ms (est.); rows 502.2–506.1 ms (est.) | 183.4–184.3 ms, sizes first; rows 667.7–676.1 ms at `1cf9f59` | [028](perf/028-pair-runs.md) |
