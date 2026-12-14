@@ -7,13 +7,17 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 - Designed a single-host parallel DAG engine in Python, specifying zero-copy shared-memory shuffles,
   kernel-enforced worker memory caps, external merge sort and lineage-based recovery.
 - Built a per-commit performance ledger that measures each engine change against this laptop's
-  hardware ceilings (8.4 GB/s page-cache reads; DRAM bandwidth that saturates near 18.8 GB/s with
-  just two cores) and against the fastest equivalent CPython loop, tracing each gap through bytecode,
-  system calls and page faults.
-- Profiled and fixed two hot paths: line input became 3.3–3.7× faster (230 → 66–69 ns a line, within
-  1–12% of CPython's fastest line loop) by moving per-line Python work into per-block work, and
-  coordinator–worker round trips 1.7× faster (52 → 31 µs) after `strace` showed glibc mapping and
+  measured ceilings (9.7 GB/s page-cache reads, 17.3 GB/s DRAM scans from one core, 3.9 µs socket
+  round trips in C) and against the fastest equivalent CPython code, tracing each gap through
+  bytecode, system calls and page faults; re-measured every record after finding that stuck
+  background processes had halved single-core speed.
+- Profiled and fixed two hot paths: line input became 3.4–3.7× faster (106 → 29–32 ns a line, level
+  with CPython's fastest line loop) by moving per-line Python work into per-block work, and
+  coordinator–worker round trips 1.7× faster (26.5 → 15.3 µs) after `strace` showed glibc mapping and
   unmapping a 256 KiB buffer on every `recv()`.
+- Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
+  pickle frames: four workers run CPU-bound tasks 3.6–3.8× faster than one process, within 0–4% of
+  free-running processes, and the tests catch 25 of 26 deliberately seeded bugs.
 
 ## Milestones
 
@@ -160,10 +164,23 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     coordinator is the bottleneck. Decision: keep `selectors` and one task in flight per worker, since
     both costs matter only for tasks under a millisecond. The résumé bullets change in the next
     commit, which re-measures the older records on the quiet host.
+20. **Re-measure the host and the earlier records on a quiet host.** Seven stuck `ssh-add` processes,
+    started by the desktop's SSH agent, had kept about six CPUs busy during records 000–005. With them
+    stopped, work bound by one core or by system calls runs about twice as fast. perf/000 now lists
+    quiet-host ceilings, such as a 3.88 µs C round trip instead of 10.0 µs. Record 007 re-measures
+    the main results: line reading 106 → 29–32 ns a line, level with the CPython floor; round trips
+    26.5 → 15.3 µs; a worker's life 826–831 µs. The before-and-after comparisons held (block reads
+    3.4–3.7× faster than commit 3, the reused buffer 1.7×). Gaps to the ideal changed with the
+    ceilings: block reads are 5.4–5.8× from a 30.1 ms ideal, not 10.2–10.7× from 36.2 ms. Records
+    001–005 gain a note that points to record 007. Decision: correct the ceilings and the résumé, and
+    leave the old records as measured. Seeded bugs so far: 26 planted, 25 caught (splits 5 of 5, ipc
+    8 of 8, workers 4 of 5, scheduler 8 of 8).
 
 ## Benchmarks
 
 Every result names its commit, command, workload and the memory state at its start.
+Rows for records 001–005 ran under the background load that record 007 describes; their
+quiet-host values are the rows marked "quiet".
 
 | Commit | Workload | Measured | Ideal | Practical | Record |
 | --- | --- | --- | --- | --- | --- |
@@ -177,3 +194,8 @@ Every result names its commit, command, workload and the memory state at its sta
 | `7f4a4c7` | Round trip of a task through `serve` between CPUs 2 and 4 | 30.8–31.3 µs | 9.36 µs (same session) | 23.4 µs | [005](perf/005-forked-workers.md) |
 | `9ffd0c2` | 10,000 tiny tasks with 1 and 4 workers on separate cores | 15.7–15.8 and 5.8–5.9 µs a task | 3.87 and 2.65 µs (est.) | 12.0 and 4.5 µs | [006](perf/006-scheduler-pool.md) |
 | `9ffd0c2` | 64 CPU-bound tasks of 5.1–5.4 ms on 4 workers | 93.7–95.2 ms, 3.6–3.8× one process | 88.1 ms (est.) | 91.2–93.3 ms | [006](perf/006-scheduler-pool.md) |
+| `9661607` | Read 256 MiB as 4 ranges, quiet | 589–591 ms, 106 ns a line | 30.1 ms | 160–175 ms | [007](perf/007-quiet-host.md) |
+| `3802b90` | The same, quiet | 161–176 ms, 29–32 ns a line | 30.1 ms | 160–175 ms | [007](perf/007-quiet-host.md) |
+| `2b9419b` | Round trip of a 68-byte task frame, quiet | 26.5–26.6 µs | 3.88 µs | 10.2 µs | [007](perf/007-quiet-host.md) |
+| `6946f85` | The same, quiet | 15.2–15.3 µs | 3.88 µs | 10.1–10.5 µs | [007](perf/007-quiet-host.md) |
+| `7f4a4c7` | A worker's life, quiet | 826–831 µs | 199 µs (est.) | 590–591 µs | [007](perf/007-quiet-host.md) |

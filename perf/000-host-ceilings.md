@@ -16,26 +16,28 @@ Every perf record derives its ideal time from these limits of this machine. They
 
 ## Measured limits
 
-Medians, with the range over all runs in brackets. Single-core rows ran under `taskset -c 2`, on the
+Measured on a quiet host at 07:25 on 2026-12-14. Earlier that day, seven stuck `ssh-add` processes
+kept about six CPUs busy, and records 001–005 used limits measured under that load; [record
+007](007-quiet-host.md) lists both sets. Medians, with the range over all runs in brackets. Single-core rows ran under `taskset -c 2`, on the
 256 MiB seeded log `work/access-256MiB-seed7.csv` (268,842,039 bytes) or a slice of it.
 
 | Limit | Value | Method |
 | --- | --- | --- |
-| Page-cache read, one reader | 8.4 GB/s [7.9–9.0] | `dd if=work/access-256MiB-seed7.csv of=/dev/null bs=128K`, 5 runs, warm cache |
-| Page-cache read, 1 MiB blocks | 9.0 GB/s [8.4–9.0] | the same with `bs=1M`, 3 runs |
-| NVMe sequential read | 2.0 GB/s [1.3–2.0] | the same with `bs=4M iflag=direct` (O_DIRECT skips the page cache), 3 runs |
-| memcpy, one core | 7.74 GB/s [7.3–7.9] | copy 256 MiB through a `memoryview`, 7 runs |
-| memchr from DRAM, one core | 14.2 GB/s [13.1–14.4] | `data.find(b"\xff")` over 256 MiB that holds no 0xff byte, 7 runs |
-| memchr from L2, one core | 63.8 GB/s [41–67] | the same over a 128 KiB slice, 2,000 scans × 7 runs |
-| `bytes.count(b"\n")`, one core | 2.39 GB/s [1.4–2.6] | 7 runs; it counts byte by byte, without memchr |
-| DRAM read, all cores | 13.3, 18.1, 18.1, 18.8, 17.3 GB/s with 1, 2, 4, 6, 12 processes | forked processes, each scanning a private 128 MiB copy 5 times (below) |
-| Empty system call from Python | 0.26 µs | `os.getppid()` 10⁶ times, 7 runs |
-| `os.pread` of 1 B, 4 KiB, 128 KiB | 0.61 µs, 1.4 µs, 10.1 µs | `timeit` on a cached file, 7 runs |
-| Interpreter loop | 16.7 ns per `range` step, 12.1 ns per list item, 33.4 ns per generator item | `for _ in ...: pass` over 10⁶ ints and 5.58 M lines |
-| First touch of new memory, one core | 1.88 GB/s [1.41–2.04], 2.18 µs per 4 KiB page | `bytearray(64 MiB)`, 7 times: glibc maps it fresh, so every page faults and is zeroed. Copying into pages already present ran at 7.89 GB/s |
-| AF_UNIX round trip, two cores | 10.0 µs [8.2–11.3] | `bench/unix_limits.c` (C, `gcc -O2`): 64 bytes each way between CPU 2 and CPU 4, 28 batches of 100,000 round trips over 4 runs |
-| AF_UNIX one-way transfer, two cores | 3.81 GB/s: 17.6 ms [17.2–19.4] for 64 MiB | the same program, 256 KiB per system call, 14 transfers with default buffers. Buffers of 1 MiB and 4 MiB gave 17.6 and 18.2 ms, no gain. A later session measured 16.1–16.7 ms, for 256 KiB and 64 MiB calls alike: the limit drifts about 10% with load |
-| Fork, exit and reap, one core | 146 µs with nothing resident, 402 µs with 8 MiB, 644 µs with 16 MiB: about 0.12 µs per resident 4 KiB page | `bench/fork_limits.c` (C, `gcc -O2`) under `taskset -c 2`: 7 × 1,000 forks of a child that calls `_exit(0)` at once. The child takes 11 faults (37.5 at 16 MiB, unexplained), the parent 2 |
+| Page-cache read, one reader | 9.71 GB/s [8.90–10.06] | `dd if=work/access-256MiB-seed7.csv of=/dev/null bs=128K`, 5 runs, warm cache |
+| Page-cache read, 1 MiB blocks | 10.07 GB/s [9.87–10.10] | the same with `bs=1M`, 3 runs |
+| NVMe sequential read | 2.17 GB/s [1.92–2.17] | the same with `bs=4M iflag=direct` (O_DIRECT skips the page cache), 3 runs |
+| memcpy, one core | 7.98 GB/s [7.35–8.11] | copy 256 MiB through a `memoryview`, 7 runs |
+| memchr from DRAM, one core | 17.78 GB/s [17.32–17.95] | `data.find(b"\xff")` over 256 MiB that holds no 0xff byte, 7 runs |
+| memchr from L2, one core | 109.6 GB/s [102.9–113.9] | the same over a 128 KiB slice, 2,000 scans × 7 runs |
+| `bytes.count(b"\n")`, one core | 4.27 GB/s [4.12–4.31] | 7 runs; it counts byte by byte, without memchr |
+| DRAM read, all cores | 17.3, 17.7, 17.7, 18.9 GB/s with 1, 2, 4, 6 processes | forked processes, each scanning a private 128 MiB copy 5 times (below). 12 processes were not rerun, to stay within free memory |
+| Empty system call from Python | 0.110 µs [0.110–0.112] | `os.getppid()` 10⁶ times, 7 runs |
+| `os.pread` of 1 B, 4 KiB, 128 KiB | 0.344, 0.433, 4.09 µs | `timeit` on a cached file, 10,000 calls × 7 runs |
+| Interpreter loop | 9.7 ns per `range` step, 5.1 ns per list item, 13.8 ns per generator item | `for _ in ...: pass` over 10⁶ ints, 7 runs; the generator wraps a list of 10⁶ ints |
+| First touch of new memory, one core | 2.83 GB/s [2.66–2.87], 1.45 µs per 4 KiB page | `bytearray(64 MiB)`, 7 times: glibc maps it fresh, so every page faults and is zeroed |
+| AF_UNIX round trip, two cores | 3.88 µs [3.87–4.16]; the parent spends 2.66 µs [2.65–2.88] of CPU on each | `bench/unix_limits.c` (C, `gcc -O2`): 64 bytes each way between CPU 2 and CPU 4, 7 batches of 100,000 round trips |
+| AF_UNIX one-way transfer, two cores | 4.91 GB/s: 13.66 ms [13.51–15.56] for 64 MiB | the same program, 256 KiB per system call, 7 transfers with default buffers. Under load, 1 MiB and 4 MiB buffers and 64 MiB calls made no difference |
+| Fork, exit and reap, one core | 68 µs with nothing resident, 195 µs with 8 MiB, 320 µs with 16 MiB: 0.062 µs per resident 4 KiB page | `bench/fork_limits.c` (C, `gcc -O2`) under `taskset -c 2`: 7 × 1,000 forks of a child that calls `_exit(0)` at once. The child takes 11 faults (207.5 at 16 MiB, unexplained), the parent 2 |
 
 The memory rows came from this script, run from the repository root with `taskset -c 2` for the
 single-core lines (the forked children set their own CPUs):
@@ -74,27 +76,30 @@ for k in (1, 2, 4, 6, 12):   # k processes, each scanning a private 128 MiB copy
 ## Limits derived by calculation
 
 - **DRAM peak (estimate).** DDR4-2933, the CPU's rated memory, moves 2,933 M transfers/s × 8 bytes =
-  23.5 GB/s per channel, or 46.9 GB/s over two. The measured 18.8 GB/s is 80% of one channel and 40% of
+  23.5 GB/s per channel, or 46.9 GB/s over two. The measured 18.9 GB/s is 80% of one channel and 40% of
   two, which suggests that only one channel is populated, as with a single 8 GB module. This is an inference:
   confirming it needs root for `dmidecode`.
 - **PCIe 3.0 x4.** 8 GT/s × 4 lanes × 128/130 encoding ÷ 8 bits = 3.94 GB/s, the bus limit for the drive.
-  dd reached 2.0 GB/s with one request in flight; deeper queues would get closer to the bus limit.
+  dd reached 2.17 GB/s with one request in flight; deeper queues would get closer to the bus limit.
 
 ## What they mean for the engine
 
-- One copy costs about 0.12 ns per byte on one core (8.4 GB/s), so copying a 64 KiB block takes about 8 µs.
-- Two processes already saturate DRAM. Memory-bound phases such as copying and scanning gain at most
-  about 1.4× from more workers, while Python-bound phases, at a few hundred MB/s per worker, can scale with cores.
-- A system call costs at least 0.26 µs from Python, even when it does nothing, so batch them.
-- New memory costs 4.2× a copy: the first write to each 4 KiB page takes a 2.18 µs fault. Reuse
-  buffers on hot paths; every new 64 MiB object costs about 36 ms before any data moves.
-- A message between two processes costs at least 5 µs each way (half a round trip), and a socket moves
-  at most 3.81 GB/s, half the memcpy rate, probably because the kernel copies each byte twice: into
-  its buffer, then out again.
-- A fork costs about 146 µs plus 31–32 µs per resident MiB of the parent before the child writes
+- One copy costs about 0.13 ns per byte on one core (memcpy at 7.98 GB/s), so copying a 64 KiB block
+  takes about 8 µs.
+- One core already scans DRAM at 17.3 GB/s and six reach only 18.9 GB/s, so scanning gains at most
+  about 1.1× from more workers. Copying, at 8 GB/s per core, could gain up to about 2.4× (18.9 ÷ 7.98).
+  Python-bound phases, at a few hundred MB/s per worker, scale with cores.
+- A system call costs at least 0.11 µs from Python, even when it does nothing, so batch them.
+- New memory costs 2.8× a copy: the first write to each 4 KiB page takes a 1.45 µs fault. Reuse
+  buffers on hot paths; every new 64 MiB object costs about 24 ms before any data moves.
+- A message between two processes costs at least 1.9 µs each way (half a round trip), and the sender
+  spends about 1.3 µs of CPU on it. A socket moves at most 4.91 GB/s, 62% of one core's memcpy rate:
+  each byte is copied twice, into the kernel by the sender and out by the receiver, on two cores at
+  once (an interpretation).
+- A fork costs about 68 µs plus 16 µs per resident MiB of the parent before the child writes
   anything. A Python child then copies each shared page it writes, about 170 pages even when it
   only exits. Fork workers early, while the coordinator is small.
-- Each interpreter loop iteration costs 12–17 ns before doing any work, so per-record Python code
+- Each interpreter loop iteration costs 5–14 ns before doing any work, so per-record Python code
   dominates. Batching records into blocks is the main lever.
 
 ## Pitfall met while measuring

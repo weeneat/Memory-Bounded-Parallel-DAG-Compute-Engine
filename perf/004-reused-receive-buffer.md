@@ -1,5 +1,9 @@
 # Perf record 004: a reused receive buffer
 
+> **Measured under load.** Seven stuck `ssh-add` processes kept about six of this host's CPUs busy
+> during this record. [Record 007](007-quiet-host.md) re-measures its main results on a quiet host:
+> absolute times about halved, and the before-and-after comparisons held.
+
 | | |
 | --- | --- |
 | Measured code | `dagrun/ipc.py` at `6946f85` "Receive frames into a reused buffer" |

@@ -1,5 +1,9 @@
 # Perf record 002: block reads
 
+> **Measured under load.** Seven stuck `ssh-add` processes kept about six of this host's CPUs busy
+> during this record. [Record 007](007-quiet-host.md) re-measures its main results on a quiet host:
+> absolute times about halved, and the before-and-after comparisons held.
+
 | | |
 | --- | --- |
 | Measured code | `dagrun/splits.py` at `3802b90` "Read ranges in blocks and split their lines in C" |

@@ -1,5 +1,9 @@
 # Perf record 001: newline-aligned input splits
 
+> **Measured under load.** Seven stuck `ssh-add` processes kept about six of this host's CPUs busy
+> during this record. [Record 007](007-quiet-host.md) re-measures its main results on a quiet host:
+> absolute times about halved, and the before-and-after comparisons held.
+
 | | |
 | --- | --- |
 | Measured code | `dagrun/splits.py` at `9661607` "Split input files into newline-aligned byte ranges". The runs report HEAD `560ab66`, whose `dagrun/` is identical (`git diff --quiet 9661607 560ab66 -- dagrun`). |

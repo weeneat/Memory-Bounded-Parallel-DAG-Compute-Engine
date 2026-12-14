@@ -1,5 +1,9 @@
 # Perf record 003: framed messages over socket pairs
 
+> **Measured under load.** Seven stuck `ssh-add` processes kept about six of this host's CPUs busy
+> during this record. [Record 007](007-quiet-host.md) re-measures its main results on a quiet host:
+> absolute times about halved, and the before-and-after comparisons held.
+
 | | |
 | --- | --- |
 | Measured code | `dagrun/ipc.py` at `2b9419b` "Frame pickled messages over stream sockets". The runs report HEAD `5ce855e`, whose `dagrun/` is identical |

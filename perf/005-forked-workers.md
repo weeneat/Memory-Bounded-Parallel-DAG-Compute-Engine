@@ -1,5 +1,9 @@
 # Perf record 005: forked workers
 
+> **Measured under load.** Seven stuck `ssh-add` processes kept about six of this host's CPUs busy
+> during this record. [Record 007](007-quiet-host.md) re-measures its main results on a quiet host:
+> absolute times about halved, and the before-and-after comparisons held.
+
 | | |
 | --- | --- |
 | Measured code | `dagrun/workers.py` at `7f4a4c7` "Fork workers that answer tasks over socket pairs" |
