@@ -69,3 +69,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 54 | `3734f97` | Record the perf of the worker cap | PROGRESS entry 54; perf 012 |
 | 55 | `aba09b9` | Explain the worker cap | PROGRESS entry 55 |
 | 56 | `3100771` | Test that a capped reader leaves a segment it cannot map whole | [022](022-capped-reader.md) |
+| 57 | `d6c5a78` | Explain the capped reader test | PROGRESS entry 57 |

@@ -494,6 +494,31 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     It also shows why the big record comes first: with the small one first, a reader that mapped
     from the segment's start survived the test.
+58. **Find and delete each coordinator's segments by name.** `dagrun/segments.py` names every segment
+    of a run `dagrun-<pid>-...`, after its coordinator's pid.
+    - `delete(pid)` unlinks the segments of one coordinator and returns how many there were.
+    - `sweep()` deletes those of every coordinator that is no longer running, and returns their pids.
+      A coordinator is running if `os.kill(pid, 0)` succeeds, or fails with `PermissionError`
+      because the process belongs to another user.
+    - Only names with a pid of 1–7 digits count: Linux pids stay at most 4,194,304, and a longer
+      number would make `os.kill` raise `OverflowError`.
+
+    Decision: put the coordinator's pid in each name, so that no list of segments has to survive a
+    crash. Rejected:
+    - A list of segments in a file under `work/`: a crash between creating a segment and recording
+      it would leak the segment, and the file needs its own cleanup.
+    - Deleting every `dagrun-*` segment at startup: it would delete the segments of coordinators
+      still running.
+    - Checking each coordinator's start time as well as its pid. A reused pid only keeps a dead
+      coordinator's segments until that process exits, so the gain does not pay for the code yet.
+
+    Verified: 29 tests pass. The new tests catch all six seeded bugs:
+    - a prefix without its last hyphen, which deleted `dagrun-<pid>0-...`;
+    - the sweep ignoring liveness;
+    - a `PermissionError` counted as dead, which deleted `dagrun-1-...`;
+    - any number of digits, which crashed on an 11-digit name;
+    - `delete` counting nothing;
+    - the sweep deleting nothing.
 
 ## Benchmarks
 
