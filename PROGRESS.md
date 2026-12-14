@@ -131,6 +131,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     the buffers, since a job forks each worker once (about 7 ms for four), and fork workers before the
     coordinator grows. Rejected: 4 KiB buffers now, which save 0.2–0.3 ms per life but cap each
     `recv_into` at 4 KiB. The résumé bullets stay as they are until the parallel word count runs.
+16. **Keep working after each commit.** At the user's request, AGENTS.md no longer stops after each
+    commit: work goes straight on to the next change and stops only for a decision that is the user's,
+    or when the project is done. Each commit is still verified, measured and logged.
 
 ## Benchmarks
 

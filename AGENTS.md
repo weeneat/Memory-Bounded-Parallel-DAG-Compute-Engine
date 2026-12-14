@@ -3,7 +3,8 @@
 - Use Python 3.10+ and its standard library on Linux. Follow the milestone order in DESIGN.md.
 - Work on one independently understandable change at a time. Keep each commit to at most 50 lines of
   non-test Python and roughly 70–80 changed lines including tests and progress notes. Commit after
-  verifying the change and stop at that milestone.
+  verifying the change, then go straight on to the next one: stop only for a decision that is the
+  user's to make, or when the project is done.
 - End every commit message with the trailer `Co-authored-by: Codex <codex@openai.com>`.
 - Verify with `python3 -m unittest discover -s tests -v`. A test that creates `/dev/shm` segments,
   spill files or processes must remove them even when it fails.
