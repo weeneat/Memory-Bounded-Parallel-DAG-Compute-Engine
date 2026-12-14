@@ -208,6 +208,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     and 15: one `life_ours()` on one core, fault counting with `RUSAGE_CHILDREN`, `bench/fork_limits.c`
     and its 0.062 µs per resident page. It also covers where 826 µs goes against 511 µs for a bare
     fork and 198.5 µs ideal. Its `strace` example was run and shows `getrandom` and `/proc/self/stat`.
+30. **Explain the pool.** `explanations/009-worker-pool.md` walks through commit 17 from a traced
+    `Pool(..., 2).map([3, 4, 5])`: `epoll_ctl` per worker, 22-byte task frames, one `epoll_wait`
+    returning both replies, results by task id and `close()`'s parallel shutdown. It also covers
+    the watchdog timer and the eight seeded bugs, recovered from the session's transcript.
 
 ## Benchmarks
 

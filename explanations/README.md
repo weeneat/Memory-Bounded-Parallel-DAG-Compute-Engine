@@ -29,7 +29,7 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 14 | `fef1125` | Benchmark a forked worker's life against bare forks | [008](008-worker-benchmarks.md) |
 | 15 | `deb057a` | Record the perf of forked workers | [008](008-worker-benchmarks.md); perf 005 |
 | 16 | `736bf29` | Keep working after each commit | PROGRESS entry 16 |
-| 17 | `9ffd0c2` | Run tasks on a pool of forked workers | 009, being written |
+| 17 | `9ffd0c2` | Run tasks on a pool of forked workers | [009](009-worker-pool.md) |
 | 18 | `6535aaf` | Benchmark the pool on tiny and CPU-bound tasks | 010, being written |
 | 19 | `501e4d0` | Record the perf of the pool | PROGRESS entry 19; perf 006 |
 | 20 | `81f70a9` | Re-measure the host and the earlier records on a quiet host | PROGRESS entry 20; perf 007 |
@@ -41,3 +41,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 26 | `05803fd` | Explain the round-trip benchmarks | PROGRESS entry 26 |
 | 27 | `992b0e5` | Explain the reused receive buffer | PROGRESS entry 27 |
 | 28 | `6c7591d` | Explain forked workers | PROGRESS entry 28 |
+| 29 | `b7ac409` | Explain the worker benchmarks | PROGRESS entry 29 |
