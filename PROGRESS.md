@@ -715,6 +715,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - keeping them, which would make the suite fail once the format changes.
 
     Verified: 38 tests pass, and all four seeded bugs are caught.
+72. **Explain the retired baselines.** `explanations/028-retired-baselines.md` traces `python3 -m bench.shm`
+    at `ebd4160`. The writer took 394.1 and 398.5 ms (181 ns a row) and the reader 365.5 and 371.6 ms
+    (168 ns a row): the old format's numbers just before it changes. It covers what the removed
+    functions measured, why the helpers stay generic, the `fn=fn` idiom, the tests' recording reader
+    and the four seeded bugs.
 
 ## Benchmarks
 
