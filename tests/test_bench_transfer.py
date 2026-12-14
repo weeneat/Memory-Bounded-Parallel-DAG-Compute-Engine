@@ -1,10 +1,13 @@
+import gc
 import os
 import socket
 import time
 import unittest
+import warnings
 
-from bench.transfer import transfer
+from bench.transfer import batches, by_queue, transfer
 from dagrun.ipc import Receiver, send
+from dagrun.shm import BLOCK
 
 
 def by_socket():
@@ -29,6 +32,9 @@ def by_socket():
             ours.close()
 
     return produce, consume
+
+
+ROWS = [b"%d" % i * (i % 50) for i in range(5_000)] + [b"", b"x" * 100_000, b"end"]  # one row past a block
 
 
 class TransferTest(unittest.TestCase):
@@ -66,9 +72,25 @@ class TransferTest(unittest.TestCase):
         def nothing():  # a method with nothing to close, since it never gets to run
             return (lambda rows, passes: None), (lambda: 0)
 
-        with self.assertRaisesRegex(RuntimeError, "died"):
-            transfer(nothing, lambda: 1 / 0, 1)
+        with warnings.catch_warnings(record=True) as caught:  # a socket left open warns when freed
+            warnings.simplefilter("always", ResourceWarning)
+            with self.assertRaisesRegex(RuntimeError, "died"):
+                transfer(nothing, lambda: 1 / 0, 1)
+            gc.collect()
+        self.assertEqual([w.message for w in caught if w.category is ResourceWarning], [])
         try:  # no child of this process has exited without being reaped
             self.assertEqual(os.waitpid(-1, os.WNOHANG), (0, 0))
         except ChildProcessError:  # this process has no children at all
             pass
+
+    def test_a_queue_delivers_every_row_of_every_pass(self):
+        count, nbytes, _, _, _ = transfer(by_queue, lambda: ROWS, 3)
+        self.assertEqual((count, nbytes), (3 * len(ROWS), 3 * sum(map(len, ROWS))))
+
+    def test_each_batch_ends_as_soon_as_its_rows_fill_a_block(self):
+        packed = [[len(row) + 4 for row in batch] for batch in batches(ROWS)]
+        self.assertEqual([row for batch in batches(ROWS) for row in batch], ROWS)
+        self.assertGreater(len(packed), 5)
+        for sizes in packed[:-1]:
+            self.assertGreaterEqual(sum(sizes), BLOCK)  # full
+            self.assertLess(sum(sizes[:-1]), BLOCK)  # and not before its last row

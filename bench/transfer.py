@@ -1,10 +1,13 @@
 """Move rows of the access log from a forked producer to this process, timing the wall clock and both
 processes' CPU seconds: run from the repository root as taskset -c 2,3 python3 -m bench.transfer"""
 
+import multiprocessing
 import os
 import resource
 import socket
 import time
+
+from dagrun.shm import BLOCK
 
 
 def cpu():
@@ -38,6 +41,7 @@ def transfer(method, load, passes):
     ready = control.recv(64)
     if not ready:
         os.waitpid(pid, 0)
+        control.close()
         raise RuntimeError("the producer died before it was ready")
     start, wall = cpu(), time.perf_counter()
     control.sendall(b"g")
@@ -47,3 +51,37 @@ def transfer(method, load, passes):
     os.waitpid(pid, 0)
     control.close()
     return count, int(ready), wall, producer, mine
+
+
+def batches(rows):
+    """Lists of consecutive rows, each ended once its rows fill a block as BlockWriter would pack them."""
+    batch, size = [], 0
+    for row in rows:
+        batch.append(row)
+        size += len(row) + 4  # a 4-byte length and the row
+        if size >= BLOCK:
+            yield batch
+            batch, size = [], 0
+    yield batch
+
+
+def by_queue():
+    """Send the rows through a multiprocessing.Queue, in lists of about one block each."""
+    queue = multiprocessing.get_context("fork").Queue()
+
+    def produce(rows, passes):
+        for _ in range(passes):
+            for batch in batches(rows):
+                queue.put(batch)
+        queue.put(None)
+        queue.close()
+        queue.join_thread()  # wait until the feeder thread has written everything to the pipe
+
+    def consume():
+        count = 0
+        while (batch := queue.get()) is not None:
+            count += len(batch)
+        return count
+
+    return produce, consume
+

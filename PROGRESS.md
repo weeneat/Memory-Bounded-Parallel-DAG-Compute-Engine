@@ -629,6 +629,22 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     the go, three 504,815-byte frames and `None`, then the producer's CPU time and the reaping. It
     covers why the producer loads its own rows, `getrusage` against `time.process_time`, why the
     coordinator closes its copy of the producer's end, and the five seeded bugs.
+66. **Send rows through a `multiprocessing.Queue`.** `bench/transfer.py` gains the queue method.
+    - `batches(rows)` cuts the rows into lists, each ending once its rows fill a 64 KiB block as
+      `BlockWriter` would pack them: 4 bytes plus the row. Both methods then move the same units.
+    - `by_queue()` puts each list on a fork-context `multiprocessing.Queue`, then `None`. It waits
+      for the queue's feeder thread to flush before the producer reports its CPU time.
+    - `transfer` now closes its control socket when the producer dies. Commit 64 left that socket to
+      the garbage collector, which warned with a `ResourceWarning`.
+
+    Decision: a list of about one block per `put`, the queue's best case. Rejected:
+    - one `put` per row, which would measure a lock, a feeder wakeup and a pickle per row rather
+      than the transfer;
+    - packed blocks as `bytes`, which no user of a queue would send.
+
+    Verified: 37 tests pass with no `ResourceWarning`. All eight seeded bugs are caught. One, not
+    waiting for the feeder thread, is caught only by the suite's timeout: the producer exits before
+    `None` is written, and the consumer waits for it.
 
 ## Benchmarks
 
