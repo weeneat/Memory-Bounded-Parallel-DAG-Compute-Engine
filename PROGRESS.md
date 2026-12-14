@@ -152,6 +152,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     same work as one coarse task per worker. `bench/unix_limits.c` now also reports the parent's CPU
     time per round trip, the coordinator's floor in C. Decision: pin each worker from the parent with
     `os.sched_setaffinity(pid, ...)`, so `Pool` needs no hooks for benchmarks.
+19. **Record the perf of the pool.** Measured on a quiet host, after the stuck `ssh-add` processes
+    were stopped. Four workers run CPU-bound tasks 3.6–3.8× faster than one process: 1.00–1.04× the
+    time of free-running forks and 1.06–1.08× the 88.1 ms estimated from per-core speeds. Tiny tasks
+    cost 15.7–15.8 µs each with one worker and 5.8–5.9 µs with four, 1.30–1.35× a raw-socket
+    dispatcher. With four workers, the coordinator's CPU time per task equals the wall time, so the
+    coordinator is the bottleneck. Decision: keep `selectors` and one task in flight per worker, since
+    both costs matter only for tasks under a millisecond. The résumé bullets change in the next
+    commit, which re-measures the older records on the quiet host.
 
 ## Benchmarks
 
@@ -167,3 +175,5 @@ Every result names its commit, command, workload and the memory state at its sta
 | `6946f85` | One 64 MiB message between CPUs 2 and 4 | 181.8–184.8 ms | 16.7 ms reused, 52.4 ms new (est.) | 15.7–17.4 ms reused, 65.5–68.6 ms new | [004](perf/004-reused-receive-buffer.md) |
 | `7f4a4c7` | A worker's life (fork, one task, exit, reap) on CPU 2 | 1,734–1,761 µs | 411 µs (est.) | 1,192–1,360 µs | [005](perf/005-forked-workers.md) |
 | `7f4a4c7` | Round trip of a task through `serve` between CPUs 2 and 4 | 30.8–31.3 µs | 9.36 µs (same session) | 23.4 µs | [005](perf/005-forked-workers.md) |
+| `9ffd0c2` | 10,000 tiny tasks with 1 and 4 workers on separate cores | 15.7–15.8 and 5.8–5.9 µs a task | 3.87 and 2.65 µs (est.) | 12.0 and 4.5 µs | [006](perf/006-scheduler-pool.md) |
+| `9ffd0c2` | 64 CPU-bound tasks of 5.1–5.4 ms on 4 workers | 93.7–95.2 ms, 3.6–3.8× one process | 88.1 ms (est.) | 91.2–93.3 ms | [006](perf/006-scheduler-pool.md) |
