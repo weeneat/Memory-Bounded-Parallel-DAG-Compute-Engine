@@ -1293,6 +1293,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Verified: 62 tests pass. 4 of 5 seeded bugs are caught; the fifth, `fold(b, a)`, is equivalent
      for commutative folds.
+121. **Explain the reduce's fold.** `explanations/046-fold-runs.md` traces three runs through
+     `heapq.merge`, `groupby` and `reduce`. It quotes how `heapq.merge` breaks ties between equal keys
+     by run, and shows the order of the runs changing a float sum's last bit.
 
 ## Benchmarks
 

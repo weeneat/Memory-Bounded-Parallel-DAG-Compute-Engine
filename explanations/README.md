@@ -132,3 +132,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 117 | `ec26c13` | Explain the combiner's fold | PROGRESS entry 117 |
 | 118 | `24a2ede` | Charge each combiner entry against a budget | [045](045-combine-charge.md) |
 | 119 | `c9d6d35` | Explain the combiner's charge | PROGRESS entry 119 |
+| 120 | `f293509` | Fold the combiner's runs on the reduce side | [046](046-fold-runs.md) |
