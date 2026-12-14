@@ -738,6 +738,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     caught, among them format 5 and a block cut one byte early. One seeded bug left a segment that the
     tool removed: when the consumer fails, `transfer()` returns without stopping its producer, which
     can create a segment after `owned()` has cleaned up. A later commit reaps the producer.
+74. **Record the marshalled blocks.** `perf/016-marshal-blocks.md` compares `594c24b` with `ebd4160` in
+    one process, on CPU 3:
+    - reading is 5.53–5.54× faster: 369.9–373.8 ms became 66.9–67.5 ms, 31 ns a row, at 1.21–1.24×
+      the `pread` practical and 3.5–3.6× the C ideal;
+    - writing is 1.34× faster, 299.1–300.4 ms, but 2.6× the 116 ms of writing whole lists, since
+      `write` still runs 30 bytecode instructions per row.
+
+    The transfer benchmark's descriptor method fell to 0.365–0.379 s at 97.9 MiB, 2.1–2.2× faster.
+    The queue still wins: 1.57–1.61× on wall time and 1.10–1.14× on CPU.
 
 ## Benchmarks
 
@@ -773,3 +782,5 @@ quiet-host values are the rows marked "quiet".
 | `8411049` | `SIGTERM` to a coordinator holding 1,000 segments of 64 KiB, until it is reaped and they are gone, CPU 3 | 7.38–7.48 ms | about 6.2 ms (est.) | 6.83–6.84 ms | [014](perf/014-owned-cleanup.md) |
 | `4526ece` | Move 97.9 MiB of log rows (2,176,388) from a forked producer, CPUs 2 and 3: by descriptor; by `multiprocessing.Queue` | 0.785–0.821 s, CPU 0.79–0.82 s; 0.230–0.233 s, CPU 0.33 s | 76.2 ms; 45.6 ms (est.) | 0.174 s; 0.100 s | [015](perf/015-transfer.md) |
 | `4526ece` | The same five times, 489.6 MiB | 2.494–2.578 s, CPU 4.11–4.29 s; 1.228–1.243 s, CPU 1.72–1.74 s | 281.0 ms; 228 ms (est.) | 0.679 s; 0.504 s | [015](perf/015-transfer.md) |
+| `594c24b` | Pack the 2,176,388 log rows into marshalled blocks, then read them back, one core | 299.1–300.4 ms and 66.9–67.5 ms; 1.34× and 5.53–5.54× `ebd4160` in the same process | 51.2 ms and 18.9 ms | 115.9–116.0 ms and 53.8–55.7 ms | [016](perf/016-marshal-blocks.md) |
+| `594c24b` | Move 97.9 MiB of log rows by descriptor, CPUs 2 and 3; queue alongside | 0.365–0.379 s, CPU 0.36–0.38 s; queue 0.232–0.235 s | 76.2 ms | 0.172 s | [016](perf/016-marshal-blocks.md) |
