@@ -180,3 +180,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 165 | `42bf02b` | Explain fusing | PROGRESS entry 165 |
 | 166 | `ef5fda1` | Look _make up once per partition | [061](061-make-once.md) |
 | 167 | `c513afb` | Measure looking _make up once | PROGRESS entry 167 |
+| 168 | `2384d05` | Explain looking _make up once | PROGRESS entry 168 |

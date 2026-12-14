@@ -95,3 +95,10 @@ class SpillBuffer:
         if self.records:
             self.spill()
         return self.runs
+
+
+def place(key, partitions):
+    """Return key's hash partition: crc32 of its str(), which, unlike hash(), is the same in every process
+    and every run for keys of one type among str, bytes, int, float and tuples of them. A str is its own
+    str(), so no copy is made of it, as repr() would make."""
+    return zlib.crc32(str(key).encode()) % partitions

@@ -1675,6 +1675,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - why the specializing interpreter left the old lookup generic.
 
      Résumé bullets are unchanged.
+169. **Place keys in hash partitions the same way in every process.** `place(key, partitions)` is
+     `crc32(str(key).encode()) % partitions`. It is the first piece of running a plan's stages on workers:
+     every map task must send a key to the same reduce partition.
+     - **Rejected: `hash()`.** It gives the same result in forked workers, but changes with the
+       interpreter's seed. A rerun after a crash, or milestone 5's comparison with a clean run, could then
+       put keys in other partitions, and so in another output order.
+     - **Rejected: `repr()`.** It is just as canonical, but copies a `str` key with quotes: 181.0 ns
+       against 127.7 for a 14-character key.
+     - **Verified:** 83 tests pass. Two fresh interpreters with different seeds place 25 keys the same,
+       over all four partitions, while their `hash()`es differ. All 3 seeded bugs are caught: `hash()`,
+       one partition, and `id()`.
 
 ## Benchmarks
 

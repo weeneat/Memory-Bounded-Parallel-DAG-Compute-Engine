@@ -1,12 +1,16 @@
+import ast
 import itertools
 import os
+import subprocess
+import sys
 import tempfile
 import tracemalloc
 import unittest
 import zlib
 
 from dagrun.shm import BLOCK
-from dagrun.shuffle import END, LENGTH, OVERHEAD, SpillBuffer, merge_runs, read_run, write_lines, write_run
+from dagrun.shuffle import (END, LENGTH, OVERHEAD, SpillBuffer, merge_runs, place, read_run, write_lines,
+                            write_run)
 
 
 class RunTest(unittest.TestCase):
@@ -112,3 +116,19 @@ class SpillBufferTest(unittest.TestCase):
         buffer.extend([b"c"])
         self.assertEqual([(p, list(read_run(path))) for p, path, _ in buffer.finish()],
                          [(0, [b"a", b"a"]), (1, [b"b", b"c"]), (2, [b"d", b"e"]), (1, [b"c"])])
+
+
+class PlaceTest(unittest.TestCase):
+    def test_a_key_s_partition_is_the_same_in_every_process_unlike_its_hash(self):
+        keys = [f"/api/items/{i}" for i in range(20)] + [7, -3, 2.5, ("/api/users", 1), b"raw"]
+        code = (f"from dagrun.shuffle import place; keys = {keys!r}\n"
+                "print(([place(key, 4) for key in keys], [hash(key) % 4 for key in keys]))")
+        root, runs = os.path.dirname(os.path.dirname(os.path.abspath(__file__))), []
+        for seed in ("1", "2"):  # a fresh interpreter each time, with its own seed for hash()
+            out = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True,
+                                 env={**os.environ, "PYTHONHASHSEED": seed}, check=True).stdout
+            runs.append(ast.literal_eval(out))
+        self.assertEqual(runs[0][0], runs[1][0])
+        self.assertEqual(runs[0][0], [place(key, 4) for key in keys])
+        self.assertEqual(sorted(set(runs[0][0])), [0, 1, 2, 3])  # all four partitions get keys
+        self.assertNotEqual(runs[0][1], runs[1][1])  # a str's hash() depends on the process's seed
