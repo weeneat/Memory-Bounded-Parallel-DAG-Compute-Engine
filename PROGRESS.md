@@ -1718,6 +1718,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **The gap is mostly the per-pair charge:** `extend` alone takes 24.81 ms, 250 ns a pair.
      - **The sorted runs compress 95×.**
      - **Decision:** charge pairs in batches of 1,024 with C-level sums, as `SpillBuffer` does.
+174. **Explain the shuffle buffer.** `explanations/063-shuffle-buffer.md` traces six pairs through a budget
+     that holds four, showing each charge, the spill the fifth causes, and the five runs. It covers:
+     - `HELD`'s 96 bytes, including 3.14's 64-byte pair: tuples now cache their hash, gh-131525;
+     - shallow `getsizeof`, and `tracemalloc` counting requested bytes;
+     - `defaultdict`, the stable sort by `itemgetter(0)`, and the block-size guess;
+     - why records that cross a shuffle must be marshallable.
 
 ## Benchmarks
 

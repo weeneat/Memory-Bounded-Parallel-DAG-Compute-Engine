@@ -184,3 +184,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 169 | `200ce94` | Place keys in hash partitions the same in every process | [062](062-place.md) |
 | 170 | `db270d9` | Measure placing keys | PROGRESS entry 170 |
 | 171 | `b8bf11f` | Explain placing keys | PROGRESS entry 171 |
+| 172 | `4650f00` | Spill a stage's pairs by hash partition | [063](063-shuffle-buffer.md) |
+| 173 | `f57eedd` | Measure the shuffle buffer | PROGRESS entry 173 |
