@@ -1253,6 +1253,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - why `size` may overestimate for runs but not for `BlockWriter`;
      - why the combiner's sums need their own `size`;
      - why the test needs pairs of two sizes to reach the shrinking loop.
+116. **Fold partials by key.** `dagrun/combine.py`'s `CombineBuffer` folds `(key, value)` pairs into a
+     dict with `operator.add`, `min` or `max`. `spill` writes the partials sorted by key, one run per
+     `zlib.crc32(key) % partitions`. `bound` sizes a pair for `cuts`.
+
+     Rejected: `hash()`, which differs between interpreters; and building every pair at once, which
+     cost 75–78 bytes an entry at the spill, against 28–36 for one partition at a time.
+
+     Verified: 59 tests pass and all 11 seeded bugs are caught. The memory charge comes next.
 
 ## Benchmarks
 

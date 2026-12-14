@@ -127,3 +127,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 112 | `7dbedf4` | Explain the sort benchmark | PROGRESS entry 112 |
 | 113 | `8efbe2e` | Let runs hold pairs as well as bytes | [043](043-pair-runs.md) |
 | 114 | `72ad2ba` | Record the cost of runs of pairs | PROGRESS entry 114 |
+| 115 | `5664a8f` | Explain runs of pairs | PROGRESS entry 115 |
