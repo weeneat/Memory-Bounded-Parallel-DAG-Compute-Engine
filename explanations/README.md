@@ -20,7 +20,7 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 5 | `b628ba8` | Record host ceilings and the perf of input splits | `bench/splits.py`: [002](002-benchmark-harness.md); perf 000 and 001 |
 | 6 | `3802b90` | Read ranges in blocks and split their lines in C | [003](003-block-reads.md) |
 | 7 | `0e89f78` | Record the perf of block reads | PROGRESS entry 7; perf 002 |
-| 8 | `2b9419b` | Frame pickled messages over stream sockets | 004, being written |
+| 8 | `2b9419b` | Frame pickled messages over stream sockets | [004](004-ipc-frames.md) |
 | 9 | `5ce855e` | Benchmark message round trips between two cores | 005, being written |
 | 10 | `c5fc78b` | Record the perf of framed messages | 005, being written; perf 003 |
 | 11 | `6946f85` | Receive frames into a reused buffer | 006, being written |
@@ -36,3 +36,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 21 | `740f837` | Explain every commit | PROGRESS entry 21 |
 | 22 | `6c2eefb` | Explain the input splits | PROGRESS entry 22 |
 | 23 | `9b533da` | Explain the benchmark harness | PROGRESS entry 23 |
+| 24 | `b6d3a9b` | Explain block reads | PROGRESS entry 24 |

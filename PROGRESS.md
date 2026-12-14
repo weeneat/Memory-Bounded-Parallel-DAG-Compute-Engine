@@ -188,6 +188,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 24. **Explain block reads.** `explanations/003-block-reads.md` walks through commit 6 with `CHUNK`
     patched to 8 bytes: a 14-byte file becomes two blocks and four lines, and a long line is read
     whole but never past its range's end. It names the five seeded bugs the tests catch.
+25. **Explain framed messages.** `explanations/004-ipc-frames.md` walks through commit 8 byte by byte:
+    the 24-byte frame of `"hello"`, a `Receiver` completing it on its last byte, CPython's
+    constant-time prefix delete (46–50 ns at 1 and 64 MiB, measured) and the six seeded bugs.
 
 ## Benchmarks
 
