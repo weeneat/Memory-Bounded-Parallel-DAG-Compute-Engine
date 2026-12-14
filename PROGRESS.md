@@ -1614,6 +1614,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      n²/2 pointers (record 040). A new test checks that a 5,000-node chain is one stage in running order.
      Its speed is checked by the next perf record, since a timing test would be flaky. Verified: 81 tests
      pass, and both seeded bugs are caught: no reverse, and reversing twice.
+161. **Measure the linear walk (record 042).** Record 040's probe ran on the old and new code in turn,
+     twice each.
+     - **`stages` on a 20,001-node chain fell from 70.5–71.0 ms to 37.9 ms,** 1.87×. That is about
+       `order` alone; the walk is left at about 66 ns a node.
+     - **The reference job is unchanged,** at 16.1–16.4 µs.
 
 ## Benchmarks
 
@@ -1680,3 +1685,4 @@ quiet-host values are the rows marked "quiet".
 | `6169beb` | `Dataset.write`'s lines for 99,375 sorted records, 1.86 MB, to ext4, CPU 3 | 45.02 ms [44.24–47.73] | 1.35 ms (est.) | 25.52 ms, one `write` of joined f-strings | [039](perf/039-write.md) |
 | `67f1483` | `stages` of the reference job (6 nodes) and of a 5,001-node chain, CPU 3 | 16.36 µs [15.77–16.52]; 10,662 µs [10,376–10,730] | 0.06 µs; 50 µs (est.) | 5.37 µs; 1,713 µs, a hand-written cutter | [040](perf/040-stages.md) |
 | `1b020c9` | `describe` of the reference job's 3 stages, CPU 3 | 3.22 µs [3.18–3.31] | 0.20 µs (est.) | 1.71 µs, a hand-written formatter | [041](perf/041-describe.md) |
+| `1b83275` | `stages` of a 20,001-node chain, against `67f1483`, alternating, CPU 3 | 37,862–37,914 µs (was 70,513–71,003) | 200 µs (est.) | 8,210–8,280 µs, a hand-written cutter | [042](perf/042-linear-walk.md) |
