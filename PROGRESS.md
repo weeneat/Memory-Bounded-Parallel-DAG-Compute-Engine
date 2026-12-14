@@ -191,6 +191,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 25. **Explain framed messages.** `explanations/004-ipc-frames.md` walks through commit 8 byte by byte:
     the 24-byte frame of `"hello"`, a `Receiver` completing it on its last byte, CPython's
     constant-time prefix delete (46–50 ns at 1 and 64 MiB, measured) and the six seeded bugs.
+26. **Explain the round-trip benchmarks.** `explanations/005-round-trip-benchmarks.md` walks through
+    commits 9 and 10: one round trip of `bench/ipc.py` across CPUs 2 and 4, the raw floor, the 64 MiB
+    transfers and `bench/unix_limits.c`. Its question derives the 37 ms of a new 64 MiB buffer from
+    16,384 first-touch faults.
 
 ## Benchmarks
 
