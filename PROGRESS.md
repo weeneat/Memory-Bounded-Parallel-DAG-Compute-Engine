@@ -1323,6 +1323,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Verified: 63 tests pass and all 7 seeded bugs are caught. Its test cycles 300 keys through a
      buffer that holds 200, so each job spills 51 runs.
+125. **Explain the aggregate job.** `explanations/048-aggregate-job.md` traces six rows through two map
+     tasks, their runs and two reduces. It covers:
+     - why COUNT is a SUM of ones;
+     - why the partitions are hashed rather than ranged;
+     - the run fan-in to watch for.
+
+     On the 64 MiB log, all 300 counts equal `gnusort | uniq -c`'s, from 16 runs of 7,064 bytes.
+     Workers peaked at 13.6–14.3 MiB.
 
 ## Benchmarks
 

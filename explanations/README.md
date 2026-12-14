@@ -136,3 +136,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 121 | `cc010d5` | Explain the reduce's fold | PROGRESS entry 121 |
 | 122 | `c0b7bf9` | Share the sort job's scaffolding as run_job | [047](047-run-job.md) |
 | 123 | `694473e` | Explain the job runner | PROGRESS entry 123 |
+| 124 | `502819f` | Aggregate a field by key on forked workers | [048](048-aggregate-job.md) |
