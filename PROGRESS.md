@@ -406,6 +406,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Verified: 24 tests pass; every parsing pass of the C reader returns all 2,176,388 records. Perf:
     [011](perf/011-block-reader.md).
+52. **Explain the C block reader.** `explanations/020-c-block-reader.md` traces `bench/shm_read.c`
+    on three log rows under `strace`: one 152-byte block, then four system calls per mapped read
+    (Python makes seven) and three per `pread`.
+    - The machine code shows the record copies are kept, because `sink` is `volatile`, and the
+      length read becomes one load and a `bswap`.
+    - It tests the program's limit: a line longer than a block makes glibc's checked `memcpy` abort
+      the program (status 134), leaving the segment to delete by hand.
 
 ## Benchmarks
 

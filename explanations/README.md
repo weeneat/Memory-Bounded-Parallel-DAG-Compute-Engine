@@ -63,3 +63,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 48 | `ec46d2d` | Explain the block reader | PROGRESS entry 48 |
 | 49 | `929d0ea` | Benchmark the block reader | [019](019-reader-benchmark.md) |
 | 50 | `8d4de58` | Explain the reader benchmark | PROGRESS entry 50 |
+| 51 | `4bee29e` | Record the perf of the block reader | `bench/shm_read.c`: [020](020-c-block-reader.md); perf 011 |
