@@ -48,6 +48,13 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   tasks in one process and 1.82× faster than an in-memory CPython sort that peaks at 1.2 GB. A startup
   check refuses any memory budget that cannot fit under the cap; at the largest it allows, workers still
   peaked 19 MiB under the cap.
+- Built a map-side combiner for SUM, COUNT, MIN and MAX. It folds partials into a dict that charges
+  each entry against the memory budget, and spills hash-partitioned sorted runs that reduces merge by
+  key. On four workers capped at 128 MiB it counts a 2 GiB, 44.6-million-row log by path in 4.4–5.4 s:
+  4.1–4.4× faster than `awk | GNU sort | uniq -c`, and within 1.54× of the fastest CPython count found.
+  Without the combiner the same job writes 576 runs instead of 16, 11.6 MB instead of 7.7 KB, and takes
+  5.3–5.7× as long, with workers at 67 MiB instead of 16 MiB. The per-entry charge, calibrated from
+  measured RSS, keeps peaks at 79–82% of any budget from 8 to 64 MiB.
 
 ## Milestones
 
@@ -56,7 +63,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
 | Zero-copy and caps | Done | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61); against `multiprocessing.Queue`, the same wall time at 97.9 MiB and 1.51–1.56× faster at 489.6 MiB, with 1.5× less CPU at both (commit 84, record 019). |
-| Spill and external sort | In progress | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). The combiner, and the check with and without it, remain. |
+| Spill and external sort | Done | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). Counting the same log's rows by path, every count equals `uniq -c`'s: with the combiner in 4.68–5.41 s, 16 runs, 7,654 bytes spilled and workers at 15.4–16.4 MiB; without it in 26.56–28.80 s, 576 runs, 11,559,940 bytes and 64.4–67.4 MiB (commits 113–131, record 032). |
 | DAG and stages | Planned | — |
 | Lineage and speculation | Planned | — |
 | Measure and present | Planned | — |
@@ -1409,6 +1416,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Decision: keep `reduce`. The aggregate job's reduces see few keys or large groups, where the two
      cost the same. The loop is the change for a job that reduces many distinct keys.
+135. **Record milestone 3's combiner check (record 032).** `bench.aggregate` counted the 2 GiB log's
+     rows per path in three rounds, and every count equalled `uniq -c`'s.
+     - **With the combiner:** 4.68–5.41 s, 16 runs, 7,654 bytes spilled, workers at 15.4–16.4 MiB.
+     - **Without it:** 26.56–28.80 s, 576 runs, 11,559,940 bytes, workers at 64.4–67.4 MiB.
+     - **`awk | gnusort | uniq -c`:** 20.69–22.38 s.
+     - **Four forked `Counter`s, the cheapest CPython count found:** 2.88–2.90 s against the job's
+       4.36–4.44 s, 1.51–1.54× a round. Single-core, a map task costs 370 ns a row against 241.
+     - **`502819f` and `f1c7d20`:** 4.46–4.57 and 4.50–4.59 s, equal.
+
+     The log was mostly read from disk, since other programs kept MemAvailable near 2.0 GB.
+
+     Milestone 3 is done, and the résumé gains a combiner bullet.
 
 ## Benchmarks
 
@@ -1465,3 +1484,4 @@ quiet-host values are the rows marked "quiet".
 | `e812b46` | `CombineBuffer.extend` over 2,176,388 log pairs of 300 keys; `spill` of 1,000,000 keys, CPU 3 | 239.4 ms [238.4–241.0]; spill 1,204.2 ms [1,195.7–1,219.0] | 37.7 ms (est.); spill 368.3 ms (est.) | 190.2 ms, `try`/`except`; spill 1,167.6 ms, one sort | [029](perf/029-combine-buffer.md) |
 | `24a2ede` | `CombineBuffer.extend` with the charge: 2,176,388 log pairs, and 1,000,000 new keys; peaks for 8–64 MiB budgets, CPU 3 | 237.7–248.1 ms; new keys 215.6–219.7 ms; peaks 79.1–81.7% of the budget | 37.7 ms (est.); ≥ 17.9 ms (est.) | 237.7–248.1 ms; 196.2–198.2 ms, locals | [030](perf/030-combine-charge.md) |
 | `f293509` | `fold_runs` over 8 runs of 2,000,000 pairs: each key in two runs; 300 keys, CPU 3 | 1,028.1–1,033.2 ms; 778.7 ms | ≤ 262.7 ms (est.); ≤ 254.6 ms (est.) | 849.0 ms, a Python loop; 778.7 ms, ours | [031](perf/031-fold-runs.md) |
+| `502819f`, `f1c7d20` | `aggregate` COUNT by path of the 2 GiB log, 4 workers capped at 128 MiB, with and without the combiner, CPUs 2–5 | 4.68–5.41 s; without, 26.56–28.80 s; probes 4.36–4.59 s | 0.99 s from the drive; 0.59 s in the probes' cache state (est.) | 2.88–2.90 s, four forked `Counter`s | [032](perf/032-milestone-3-aggregate.md) |
