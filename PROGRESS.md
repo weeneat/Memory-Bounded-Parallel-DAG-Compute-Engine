@@ -964,6 +964,24 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - a truncated run raises.
 
     All seven seeded bugs are caught.
+90. **Record the runs' speed.** `perf/020-runs.md` times `write_run` and `read_run` on the 2,176,388 log
+    rows, sorted, on CPU 3:
+    - writing takes 665.4–669.9 ms (153–154 MB of rows a second), 1.31–1.33× the ideal of 502.2–506.1 ms
+      (an estimate);
+    - reading takes 261.9–263.7 ms, 1.29–1.30× the ideal of 203.0–203.3 ms (an estimate);
+    - both are the practical. One `marshal` and one `zlib` call over the whole list is 1.15–1.16× slower
+      to write and 1.35–1.36× slower to read.
+
+    zlib is 71–74% of each. Sorting more than doubles the cost of framing the rows: 177.2–178.6 ms,
+    against 79.7–80.4 ms in file order. Sorting leaves each row's object where it was made, and the
+    same rows copied into new objects in sorted order frame in 80.6–81.2 ms again.
+
+    Decision: keep zlib level 1. Rejected:
+    - level 6: 2.7–2.8× slower to write, for runs 1.24× smaller;
+    - no compression: 3.2× faster to write, but runs 5.7× larger, and the brief asks for compression;
+    - zstd level 1: 1.7× faster to write and 1.9× to read, but Python 3.14+ only.
+
+    Résumé: unchanged; the external sort's end-to-end result will carry a bullet.
 
 ## Benchmarks
 
@@ -1007,3 +1025,4 @@ quiet-host values are the rows marked "quiet".
 | `9ac3414` | The same five times, 489.6 MiB | 0.616–0.621 s, CPU 0.96 s; queue 1.217–1.238 s, CPU 1.73–1.75 s | 281.0 ms | 0.605 s | [018](perf/018-whole-lists.md) |
 | `2d8b6a7` | Move 97.9 MiB of log rows, CPUs 2 and 3: by descriptor; by `multiprocessing.Queue`, both cut alike | 0.177–0.182 s, CPU 0.18 s; 0.177–0.179 s, CPU 0.27–0.28 s | 76.2 ms; 45.6 ms (est.) | 0.166 s; 0.098 s | [019](perf/019-transfer-comparison.md) |
 | `2d8b6a7` | The same five times, 489.6 MiB | 0.605–0.626 s, CPU 0.93–0.96 s; 0.941–0.944 s, CPU 1.43–1.45 s | 281.0 ms; 228 ms (est.) | 0.600 s; 0.489 s | [019](perf/019-transfer-comparison.md) |
+| `7fc65ac` | Write the 2,176,388 log rows, sorted, as a zlib run, then read it back, CPU 3 | 665.4–669.9 ms and 261.9–263.7 ms; 20,079,194 bytes, 5.1× smaller | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [020](perf/020-runs.md) |
