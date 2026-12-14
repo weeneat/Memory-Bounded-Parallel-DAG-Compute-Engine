@@ -1,5 +1,6 @@
 import ast
 import itertools
+import operator
 import os
 import subprocess
 import sys
@@ -9,8 +10,14 @@ import unittest
 import zlib
 
 from dagrun.shm import BLOCK
-from dagrun.shuffle import (END, LENGTH, OVERHEAD, SpillBuffer, merge_runs, place, read_run, write_lines,
-                            write_run)
+from dagrun.shuffle import (END, HELD, LENGTH, OVERHEAD, ShuffleBuffer, SpillBuffer, merge_runs, place,
+                            read_run, write_lines, write_run)
+
+
+def block_sizes(path):  # each block's marshalled length, read from the run's own layout
+    with open(path, "rb") as f:
+        return [len(zlib.decompress(f.read(LENGTH.unpack(header)[0])))
+                for header in iter(lambda: f.read(LENGTH.size), END)]
 
 
 class RunTest(unittest.TestCase):
@@ -132,3 +139,36 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(runs[0][0], [place(key, 4) for key in keys])
         self.assertEqual(sorted(set(runs[0][0])), [0, 1, 2, 3])  # all four partitions get keys
         self.assertNotEqual(runs[0][1], runs[1][1])  # a str's hash() depends on the process's seed
+
+
+class ShuffleBufferTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.prefix = os.path.join(tmp.name, "s1t0")
+
+    def test_pairs_spill_by_hash_partition_sorted_by_key_in_the_order_they_came(self):
+        pairs = [(f"/api/items/{i * 7 % 300:03d}", -i) for i in range(10_000)]  # a key's values fall
+        costs = {sys.getsizeof(key) + sys.getsizeof(value) + HELD for key, value in pairs}
+        buffer = ShuffleBuffer(self.prefix, costs.pop() * 1_000 * 5 // 4, 4)  # holds 1,000 pairs
+        buffer.extend(pairs)
+        buffer.spill()
+        self.assertEqual((costs, len(buffer.runs)), (set(), 40))  # one cost for all; ten spills
+        for n, (partition, path, size) in enumerate(buffer.runs):
+            came = [pair for pair in pairs[n // 4 * 1_000:][:1_000] if place(pair[0], 4) == partition]
+            self.assertEqual((partition, list(read_run(path)), size),
+                             (n % 4, sorted(came, key=operator.itemgetter(0)), os.path.getsize(path)))
+
+    def test_the_charge_bounds_the_memory_the_buffer_holds_and_spills(self):
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        buffer = ShuffleBuffer(self.prefix, 8 << 20, 4)
+        buffer.extend((f"/api/items/{i:05d}", 1_000 + i) for i in range(100_000))  # made as they arrive
+        buffer.spill()
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        self.assertEqual(sum(1 for _, path, _ in buffer.runs for _ in read_run(path)), 100_000)
+        self.assertLess(peak, 8 << 20)
+        for _, path, _ in buffer.runs:  # 31 bytes a pair in marshal format 2, guessed from the first
+            sizes = block_sizes(path)  # every block within a pair of full, but the last, and none over
+            self.assertTrue(max(sizes) <= BLOCK and all(BLOCK - 31 < size for size in sizes[:-1]), sizes)

@@ -6,13 +6,16 @@ at a time, so that heapq.merge can merge many runs under a worker's memory cap.
 """
 
 import bisect
+import collections
 import heapq
 import itertools
 import marshal
+import operator
 import struct
 import zlib
+from sys import getsizeof
 
-from dagrun.shm import VERSION, cuts
+from dagrun.shm import PREFIX, VERSION, cuts
 
 LENGTH = struct.Struct("<I")  # the compressed size of the block that follows
 END = LENGTH.pack(0)  # no block compresses to nothing, so a zero length can mark the run's end
@@ -20,6 +23,10 @@ LEVEL = 1  # zlib's fastest level, since a run is written once and read once
 # What a held record costs beyond its length, measured for log rows: 47.3 bytes of object header,
 # allocator rounding and list slot, plus 8 for its slot in a partition's slice while spilling
 OVERHEAD = 56
+# What a held pair costs beyond its key's and its value's own sizes: the pair, 64 bytes as allocated,
+# 8-byte slots in the held list, a partition's list and a sort's keys, and the allocator's rounding
+HELD = 96
+KEY = operator.itemgetter(0)
 
 
 def write_run(path, records, size=len):
@@ -102,3 +109,35 @@ def place(key, partitions):
     and every run for keys of one type among str, bytes, int, float and tuples of them. A str is its own
     str(), so no copy is made of it, as repr() would make."""
     return zlib.crc32(str(key).encode()) % partitions
+
+
+class ShuffleBuffer:
+    """A stage task's (key, value) pairs, held until they would pass 80% of budget bytes, then spilled as
+    one run per hash partition, sorted by key, stably, so that equal keys keep the order they came in.
+    With one partition no key is hashed."""
+
+    def __init__(self, prefix, budget, partitions):
+        self.prefix, self.limit, self.partitions = prefix, budget * 4 // 5, partitions
+        self.pairs, self.held, self.runs = [], 0, []  # runs: (partition, path, size), in spill order
+
+    def extend(self, pairs):
+        """Hold each pair, first spilling if it would take the charge past the limit. A key or value is
+        charged its own size, not that of the objects it holds."""
+        for pair in pairs:
+            cost = getsizeof(pair[0]) + getsizeof(pair[1]) + HELD
+            if self.held + cost > self.limit and self.pairs:
+                self.spill()
+            self.pairs.append(pair)
+            self.held += cost
+
+    def spill(self):
+        """Write the pairs held as sorted runs, one per partition that has any, and drop them."""
+        parts = collections.defaultdict(list)
+        for pair in self.pairs:
+            parts[place(pair[0], self.partitions) if self.partitions > 1 else 0].append(pair)
+        self.pairs, self.held = [], 0
+        for partition, pairs in sorted(parts.items()):
+            pairs.sort(key=KEY)
+            guess = len(marshal.dumps(pairs[0], VERSION)) - PREFIX  # blocks cut as if all were this size
+            path = f"{self.prefix}-{len(self.runs)}"
+            self.runs.append((partition, path, write_run(path, pairs, lambda pair: guess)))

@@ -1701,6 +1701,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - `str()` against `repr()`;
      - the one-type limit (`1`, `1.0` and `True`);
      - `subprocess.run` with an environment, and `ast.literal_eval`.
+172. **Spill a stage's pairs by hash partition.** `ShuffleBuffer(prefix, budget, partitions)` holds a
+     task's `(key, value)` pairs. Past 80% of its budget it writes one run per partition, sorted stably by
+     key, so equal keys keep the order they came in.
+     - **The charge:** each pair costs `getsizeof(key) + getsizeof(value) + 96`. The 96 covers the pair
+       and its list slots.
+     - **Blocks:** each run's blocks are cut by its first pair's marshalled size.
+     - **Rejected: generalizing `PairBuffer`.** It hashes `bytes` keys inline and charges `len(key)`, and
+       the aggregate job's measured no-combiner path depends on both.
+     - **Verified:** 85 tests pass. 100,000 pairs under an 8 MiB budget peak at 6.18 MiB, and every full
+       block is within one pair of 64 KiB. All 8 seeded bugs are caught.
 
 ## Benchmarks
 
