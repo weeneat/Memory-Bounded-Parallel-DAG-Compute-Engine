@@ -1,0 +1,36 @@
+# Explanations
+
+Each commit is mapped here to the text that explains it.
+
+- **Commits that change code.** A commit that changes `dagrun/`, `bench/` or `tests/` has a walkthrough
+  in this folder. It starts with a concrete input, traces the code to its output, covers every new line
+  and how to verify it, and ends with a question to reason through.
+- **Perf commits.** A perf commit that added benchmark code is explained alongside the code it measures.
+- **Document-only commits.** A commit that changes only documents is explained by the PROGRESS.md entry
+  with the same number. Perf records are in [`perf/`](../perf).
+
+Read the walkthroughs in order: each builds on the ones before it, as the engine does.
+
+| # | Commit | Subject | Explained in |
+| --- | --- | --- | --- |
+| 1 | `9c2ce8d` | Define the DAG engine design and learning workflow | PROGRESS entry 1 and DESIGN.md |
+| 2 | `0a7c1e7` | Add a README and align the workflow with the full brief | PROGRESS entry 2 |
+| 3 | `9661607` | Split input files into newline-aligned byte ranges | [001](001-input-splits.md) |
+| 4 | `560ab66` | Add a benchmark harness with a seeded access log | [002](002-benchmark-harness.md) |
+| 5 | `b628ba8` | Record host ceilings and the perf of input splits | `bench/splits.py`: [002](002-benchmark-harness.md); perf 000 and 001 |
+| 6 | `3802b90` | Read ranges in blocks and split their lines in C | [003](003-block-reads.md) |
+| 7 | `0e89f78` | Record the perf of block reads | PROGRESS entry 7; perf 002 |
+| 8 | `2b9419b` | Frame pickled messages over stream sockets | 004, being written |
+| 9 | `5ce855e` | Benchmark message round trips between two cores | 005, being written |
+| 10 | `c5fc78b` | Record the perf of framed messages | 005, being written; perf 003 |
+| 11 | `6946f85` | Receive frames into a reused buffer | 006, being written |
+| 12 | `f2c97b8` | Record the perf of the reused receive buffer | 006, being written; perf 004 |
+| 13 | `7f4a4c7` | Fork workers that answer tasks over socket pairs | 007, being written |
+| 14 | `fef1125` | Benchmark a forked worker's life against bare forks | 008, being written |
+| 15 | `deb057a` | Record the perf of forked workers | 008, being written; perf 005 |
+| 16 | `736bf29` | Keep working after each commit | PROGRESS entry 16 |
+| 17 | `9ffd0c2` | Run tasks on a pool of forked workers | 009, being written |
+| 18 | `6535aaf` | Benchmark the pool on tiny and CPU-bound tasks | 010, being written |
+| 19 | `501e4d0` | Record the perf of the pool | PROGRESS entry 19; perf 006 |
+| 20 | `81f70a9` | Re-measure the host and the earlier records on a quiet host | PROGRESS entry 20; perf 007 |
+| 21 | `740f837` | Explain every commit | PROGRESS entry 21 |
