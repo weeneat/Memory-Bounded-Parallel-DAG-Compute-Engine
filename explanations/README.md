@@ -142,3 +142,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 127 | `d338eb4` | Explain the pair buffer | PROGRESS entry 127 |
 | 128 | `f1c7d20` | Let the aggregate job run without its combiner | [050](050-combine-switch.md) |
 | 129 | `66dd462` | Explain the combiner switch | PROGRESS entry 129 |
+| 130 | `0d54236` | Measure folding and spilling partials | PROGRESS entry 130 |

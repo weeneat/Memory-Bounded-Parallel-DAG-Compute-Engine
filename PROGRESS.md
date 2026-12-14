@@ -1373,6 +1373,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      Decision: keep the `in` test, which is never the slowest and stays within 1.26× of the fastest.
      Rejected: `try`/`except` (1.70× on new keys), and `dict.get` with a sentinel (7% faster on folds,
      12% slower on new keys).
+131. **Benchmark the aggregate job.** `bench/aggregate.py` counts a log's rows per path three times. It
+     runs `awk | gnusort | uniq -c`, then `aggregate` with and without the combiner, on four workers
+     capped at 128 MiB.
+     - **It records** each run's time, runs, spilled bytes and peak RSS per worker, and checks every
+       count against `uniq -c`'s.
+     - **`pipeline` reaps its children even when it fails:** each `Popen` is a context manager.
+
+     Verified: 66 tests pass and all 5 seeded bugs are caught. The smallest-peak bug needed a stand-in
+     sort that fills 64 MiB. On 64 MiB, all three rounds gave equal counts.
 
 ## Benchmarks
 
