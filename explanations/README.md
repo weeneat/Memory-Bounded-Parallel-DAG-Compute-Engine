@@ -192,3 +192,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 177 | `339fb08` | Explain the batched charge | PROGRESS entry 177 |
 | 178 | `e2814eb` | Sample a range shuffle's keys as runs spill | [065](065-range-sample.md) |
 | 179 | `171c772` | Measure the range sample | PROGRESS entry 179 |
+| 180 | `2d975b7` | Explain the range sample | PROGRESS entry 180 |

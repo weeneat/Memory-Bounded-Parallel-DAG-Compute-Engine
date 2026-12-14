@@ -1770,6 +1770,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - equal keys never splitting;
      - reservoir sampling's 129 ns draw;
      - the lean toward each run's smallest key.
+181. **Group and join a hash shuffle's runs.** Three functions read the runs of one partition.
+     - **`merge_pairs(paths)`** is `heapq.merge` of the runs by key. It breaks ties by the order of
+       `paths`, then of each run, so listing paths in task order, then spill order, keeps each key's
+       values in the order they came.
+     - **`group_runs(paths)`** groups the merge with `itertools.groupby`.
+     - **`join_groups(left, right)`** is a merge-join of two such streams. It skips right keys below each
+       left key, then pairs each left value with each right value, as `join_local` does.
+     - **Rejected: a hash join per partition,** indexing one side in a dict as `join_local` does. It holds
+       a whole side of a partition in memory. The merge holds a block per run and one key's values.
+     - **Rejected: `iter(right)` in `join_groups`.** Callers pass generators, and `next()` on a list fails
+       at once rather than silently.
+     - **Verified:** 89 tests pass, and all 9 seeded bugs are caught, among them a skip loop that skips
+       once (`if` for `while`) and a merge without its key.
 
 ## Benchmarks
 

@@ -10,8 +10,9 @@ import unittest
 import zlib
 
 from dagrun.shm import BLOCK
-from dagrun.shuffle import (END, HELD, LENGTH, OVERHEAD, ShuffleBuffer, SpillBuffer, merge_runs, place,
-                            read_run, write_lines, write_run)
+from dagrun.dag import group_local, join_local
+from dagrun.shuffle import (END, HELD, LENGTH, OVERHEAD, ShuffleBuffer, SpillBuffer, group_runs, join_groups,
+                            merge_runs, place, read_run, write_lines, write_run)
 
 
 def block_sizes(path):  # each block's marshalled length, read from the run's own layout
@@ -193,3 +194,39 @@ class ShuffleBufferTest(unittest.TestCase):
         for _, path, _ in buffer.runs:  # 31 bytes a pair in marshal format 2, guessed from the first
             sizes = block_sizes(path)  # every block within a pair of full, but the last, and none over
             self.assertTrue(max(sizes) <= BLOCK and all(BLOCK - 31 < size for size in sizes[:-1]), sizes)
+
+
+class ReadRunsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.where, self.made = tmp.name, 0
+
+    def shuffle(self, pairs, partitions, stride=None):  # three map tasks' runs, each spilling often
+        tasks = [ShuffleBuffer(f"{self.where}/m{self.made}-{t}", 1 << 14, partitions, stride)
+                 for t in range(3)]
+        self.made += 1
+        for t, buffer in enumerate(tasks):
+            mine = pairs[t * len(pairs) // 3:(t + 1) * len(pairs) // 3]
+            for i in range(0, len(mine), 50):
+                buffer.extend(mine[i:i + 50])
+            buffer.spill()
+        return [[path for b in tasks for q, path, _ in b.runs if q == p] for p in range(partitions)], tasks
+
+    def test_each_partition_groups_its_keys_values_in_the_order_they_came(self):
+        pairs = [(f"/api/items/{i * 7 % 30}", -i) for i in range(600)]  # a key's values fall as they came
+        paths, tasks = self.shuffle(pairs, 3)
+        self.assertGreater(min(len(b.runs) for b in tasks), 3)  # several spills a task
+        groups = [group for p in paths for group in group_runs(p)]
+        self.assertEqual(sorted(groups), sorted(group_local(None, pairs)))
+        self.assertEqual(list(group_runs([])), [])
+
+    def test_a_partition_s_groups_join_as_run_local_joins_them(self):
+        left = [(f"k{i % 13}", i) for i in range(300)]
+        right = [(f"k{i % 10 * 3}", -i) for i in range(200)]  # k0, k3 to k27: k15 and on are not left keys
+        (lefts, _), (rights, _) = self.shuffle(left, 2), self.shuffle(right, 2)
+        joined = [pair for p in range(2)
+                  for pair in join_groups(group_runs(lefts[p]), group_runs(rights[p]))]
+        expected = join_local(None, left, right)  # within a key: left values in order, each with all rights
+        key = operator.itemgetter(0)
+        self.assertEqual(sorted(joined, key=key), sorted(expected, key=key))

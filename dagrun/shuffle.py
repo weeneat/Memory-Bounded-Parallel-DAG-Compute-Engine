@@ -147,3 +147,26 @@ class ShuffleBuffer:
             guess = len(marshal.dumps(pairs[0], VERSION)) - PREFIX  # blocks cut as if all were this size
             path = f"{self.prefix}-{len(self.runs)}"
             self.runs.append((partition, path, write_run(path, pairs, lambda pair: guess)))
+
+
+def merge_pairs(paths):
+    """The pairs of the sorted runs at paths as one stream in key order. Equal keys come in the order of
+    paths, then of each run, so a key's values keep the order they came in."""
+    return heapq.merge(*map(read_run, paths), key=KEY)
+
+
+def group_runs(paths):
+    """Yield (key, [value, ...]) for each key of the sorted runs at paths, in key order."""
+    for key, pairs in itertools.groupby(merge_pairs(paths), KEY):
+        yield key, list(map(VALUE, pairs))
+
+
+def join_groups(left, right):
+    """Yield (key, (value, other)) for each value of a left group with each other of the right group of
+    the same key, as run_local's join pairs them. Both are iterators of (key, values) in key order."""
+    group = next(right, None)
+    for key, values in left:
+        while group is not None and group[0] < key:  # right keys that no left key has
+            group = next(right, None)
+        if group is not None and group[0] == key:
+            yield from ((key, (value, other)) for value in values for other in group[1])
