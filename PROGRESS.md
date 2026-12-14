@@ -106,6 +106,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     The run makes as many system calls as the floor. The 64 MiB message is unchanged at 182–185 ms.
     `bench/unix_limits.c` gains a call-size argument: call size does not matter, but the C ideal
     drifts about 10% between sessions. Decision: compare against a C run from the same session.
+13. **Fork workers that answer tasks over socket pairs.** `start_worker` forks a child that closes its
+    copies of the coordinator's end and of earlier workers' sockets, answers each `(task_id, task)` with
+    `(task_id, True, result)` or `(task_id, False, traceback)` until end of file, then leaves through
+    `os._exit` so it never runs the parent's code. Decision: plain `os.fork`, so handlers may be lambdas;
+    a failed task is reported, and a dead worker shows up as end of file. Rejected: `multiprocessing`
+    (its forkserver default cannot ship lambdas) and a stop message (end of file also covers a crashed
+    coordinator). Verified: 3 tests pass. Mutation checks now copy `bench/` too and require the
+    unmodified copy to pass; earlier copies lacked it, so every mutant failed at import. Rerun so,
+    every `splits` and `ipc` bug is still caught (one rewritten to compile) and 4 of 5 worker bugs
+    are. The survivor drops the parent's close of the child's end: CPython closes that socket anyway
+    once `start_worker` returns and drops its last reference.
 
 ## Benchmarks
 
