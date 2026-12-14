@@ -1474,6 +1474,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      `order(sink)`. These are the reference results that the parallel runs must match. Decision:
      operators stay a dict of local functions, so each new operator adds one entry. Verified: 71 tests
      pass, and all 6 seeded bugs are caught, including one that ran each node eagerly.
+142. **Measure the reference run (record 036).** `run_local` takes 404.5 ms for the reference pipeline over
+     16 MiB, 348,218 rows: 2.82× the cheapest CPython found (143.2 ms) and 32.6× an estimated ideal.
+     - **The cyclic collector takes 65.2 ms of it in 174 collections,** one per 2,000 namedtuple rows held.
+       CPython 3.14.1 stopped tracking tuples of `str` and `int`, so the map's pairs and the sort's keys
+       start none.
+     - **`Row._make` saves 29 ns a row.**
+     - **Sorting twice by `itemgetter` instead of once by a key function saves 52.2 ms** on that work.
+
+     A first draft credited `Row._make` with 128 ns a row and the collector with 15% of reading. Both mixed
+     two differences: the variants also inlined the user's functions, and runs started from different
+     collector states. The record was redone with `gc.collect()` before each run and `gc.callbacks`.
 
 ## Benchmarks
 
@@ -1534,3 +1545,4 @@ quiet-host values are the rows marked "quiet".
 | `c0b7bf9` | `external_sort` of the 256 MiB log through `run_job`, against `cc010d5`, CPUs 2–5 | 2,468.1 ms [2,416.5–2,508.8]; before, 2,450.9 ms [2,419.1–2,496.5] | 1,117.6 ms (est., record 025) | 2,448.9 ms (record 025) | [033](perf/033-run-job.md) |
 | `4b9ff81` | `PairBuffer.extend` and `spill` of 2,176,388 log pairs, CPU 3 | 217.1 ms [214.1–218.3]; spill 1,536.1 ms [1,527.7–1,558.7] | 24.0 ms (est.); spill ≤ 592.6 ms (est.) | 179.3 ms, locals; spill 1,409.0 ms, a dict of partitions | [034](perf/034-pair-buffer.md) |
 | `4ba1003` | `order` of the reference job's 7-node plan, and of a 5,001-node chain, CPU 3 | 12.40 µs [12.36–12.77]; 8,745 µs [8,695–8,866] | 0.035 µs; 25 µs (est.) | 1.76 µs, depth-first; 2,124 µs, Kahn's | [035](perf/035-plan-order.md) |
+| `6cb42ce` | `run_local` of the reference pipeline over 16 MiB, 348,218 rows, CPU 3 | 404.5 ms [396.4–410.1] | 12.4 ms (est.) | 143.2 ms, `rsplit` and two C-key sorts | [036](perf/036-local-run.md) |
