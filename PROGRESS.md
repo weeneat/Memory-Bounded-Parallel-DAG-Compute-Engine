@@ -1549,6 +1549,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Verified: 77 tests pass, and all 7 seeded bugs are caught. A first run let an appending writer
      survive, so the test now starts from a longer, stale file.
+151. **Measure writing (record 039).** `write`'s own lines put 99,375 sorted records, 1.86 MB, into a file
+     in 45.02 ms: 1.76× the cheapest CPython found (one `write` of joined f-strings, 25.52 ms) and 33.3×
+     an estimated ideal.
+     - **The kernel takes under 0.4 ms.** Formatting takes about 22 ms.
+     - **Half of the formatting is memory access.** Sorted records visit their `str`s scattered across
+       the heap: 221.5 ns a record, against 126.2 in file order.
+     - **`csv.writer` adds about 196 ns a record,** mostly by calling `write` once per line. That is the
+       price of quoting, which the practical lacks.
 
 ## Benchmarks
 
@@ -1612,3 +1620,4 @@ quiet-host values are the rows marked "quiet".
 | `6cb42ce` | `run_local` of the reference pipeline over 16 MiB, 348,218 rows, CPU 3 | 404.5 ms [396.4–410.1] | 12.4 ms (est.) | 143.2 ms, `rsplit` and two C-key sorts | [036](perf/036-local-run.md) |
 | `a9dbff9` | `run_local` of DESIGN's reference job over 16 MiB, 348,218 rows, CPU 3 | 322.22 ms [317.44–326.06] | 6.52 ms (est.) | 106.23 ms, `Counter` of `rsplit` paths | [037](perf/037-group-reduce.md) |
 | `dcf37e3` | `run_local` of a diamond join over 16 MiB, 348,218 rows, CPU 3 | 424.05 ms [413.14–426.16] | 11.31 ms (est.) | 216.24 ms, `rsplit` triples, a `Counter` and lookups | [038](perf/038-join.md) |
+| `6169beb` | `Dataset.write`'s lines for 99,375 sorted records, 1.86 MB, to ext4, CPU 3 | 45.02 ms [44.24–47.73] | 1.35 ms (est.) | 25.52 ms, one `write` of joined f-strings | [039](perf/039-write.md) |
