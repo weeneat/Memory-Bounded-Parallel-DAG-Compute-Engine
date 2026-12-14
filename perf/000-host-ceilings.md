@@ -35,6 +35,7 @@ Medians, with the range over all runs in brackets. Single-core rows ran under `t
 | First touch of new memory, one core | 1.88 GB/s [1.41–2.04], 2.18 µs per 4 KiB page | `bytearray(64 MiB)`, 7 times: glibc maps it fresh, so every page faults and is zeroed. Copying into pages already present ran at 7.89 GB/s |
 | AF_UNIX round trip, two cores | 10.0 µs [8.2–11.3] | `bench/unix_limits.c` (C, `gcc -O2`): 64 bytes each way between CPU 2 and CPU 4, 28 batches of 100,000 round trips over 4 runs |
 | AF_UNIX one-way transfer, two cores | 3.81 GB/s: 17.6 ms [17.2–19.4] for 64 MiB | the same program, 256 KiB per system call, 14 transfers with default buffers. Buffers of 1 MiB and 4 MiB gave 17.6 and 18.2 ms, no gain. A later session measured 16.1–16.7 ms, for 256 KiB and 64 MiB calls alike: the limit drifts about 10% with load |
+| Fork, exit and reap, one core | 146 µs with nothing resident, 402 µs with 8 MiB, 644 µs with 16 MiB: about 0.12 µs per resident 4 KiB page | `bench/fork_limits.c` (C, `gcc -O2`) under `taskset -c 2`: 7 × 1,000 forks of a child that calls `_exit(0)` at once. The child takes 11 faults (37.5 at 16 MiB, unexplained), the parent 2 |
 
 The memory rows came from this script, run from the repository root with `taskset -c 2` for the
 single-core lines (the forked children set their own CPUs):
@@ -90,6 +91,9 @@ for k in (1, 2, 4, 6, 12):   # k processes, each scanning a private 128 MiB copy
 - A message between two processes costs at least 5 µs each way (half a round trip), and a socket moves
   at most 3.81 GB/s, half the memcpy rate, probably because the kernel copies each byte twice: into
   its buffer, then out again.
+- A fork costs about 146 µs plus 31–32 µs per resident MiB of the parent before the child writes
+  anything. A Python child then copies each shared page it writes, about 170 pages even when it
+  only exits. Fork workers early, while the coordinator is small.
 - Each interpreter loop iteration costs 12–17 ns before doing any work, so per-record Python code
   dominates. Batching records into blocks is the main lever.
 

@@ -20,7 +20,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
-| Vertical slice | In progress | Newline-aligned input splits (commit 3); line reading within 1–12% of the CPython floor (commit 6); framed messages over socket pairs (commit 8). |
+| Vertical slice | In progress | Newline-aligned input splits (commit 3); line reading within 1–12% of the CPython floor (commit 6); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13). |
 | Zero-copy and caps | Planned | — |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
@@ -122,6 +122,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     `start_worker` running one task until its socket closes. It also counts the children's page faults.
     Decision: time whole lives, because a job pays for fork, exit and reap once per worker. Rejected:
     timing `os.fork()` alone, which hides the child's exit and the copy-on-write faults that follow.
+15. **Record the perf of forked workers.** A worker's life (fork, one task, exit, reap) takes
+    1.73–1.76 ms: 1.29–1.45× the raw-socket life and 4.2–4.3× the 411 µs estimated from C. A bare
+    `os.fork()` costs 986–990 µs, 2.5× a C fork with the same 8 MiB resident, because the Python
+    child copies 160–166 more pages. Zero-filling the two 256 KiB receive buffers explains about half
+    of the remaining gap. Round trips through `serve` take 30.8–31.3 µs, no slower than the framed
+    echo. `bench/fork_limits.c` puts a fork at 146 µs plus 31–32 µs per resident MiB. Decision: keep
+    the buffers, since a job forks each worker once (about 7 ms for four), and fork workers before the
+    coordinator grows. Rejected: 4 KiB buffers now, which save 0.2–0.3 ms per life but cap each
+    `recv_into` at 4 KiB. The résumé bullets stay as they are until the parallel word count runs.
 
 ## Benchmarks
 
@@ -135,3 +144,5 @@ Every result names its commit, command, workload and the memory state at its sta
 | `2b9419b` | One 64 MiB message between CPUs 2 and 4 | 183.7–184.9 ms | 17.6 ms reused, 53.3 ms new (est.) | 17.1–17.9 ms reused, 67.9–68.4 ms new | [003](perf/003-ipc-frames.md) |
 | `6946f85` | Round trip of a 68-byte task frame between CPUs 2 and 4 | 31.1–31.7 µs | 9.09 µs (same session) | 22.5 µs | [004](perf/004-reused-receive-buffer.md) |
 | `6946f85` | One 64 MiB message between CPUs 2 and 4 | 181.8–184.8 ms | 16.7 ms reused, 52.4 ms new (est.) | 15.7–17.4 ms reused, 65.5–68.6 ms new | [004](perf/004-reused-receive-buffer.md) |
+| `7f4a4c7` | A worker's life (fork, one task, exit, reap) on CPU 2 | 1,734–1,761 µs | 411 µs (est.) | 1,192–1,360 µs | [005](perf/005-forked-workers.md) |
+| `7f4a4c7` | Round trip of a task through `serve` between CPUs 2 and 4 | 30.8–31.3 µs | 9.36 µs (same session) | 23.4 µs | [005](perf/005-forked-workers.md) |
