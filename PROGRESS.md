@@ -1040,6 +1040,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     would move the spill points from run to run.
 
     Verified: 49 tests pass. All ten seeded bugs are caught.
+96. **Record the spill buffer's speed.** `perf/022-spill-buffer.md` feeds `SpillBuffer` the 2,176,388
+    log rows as 801 block-sized lists, with a 64 MiB budget and four range partitions. It makes five
+    spills, 20 runs and 22,492,121 bytes.
+    - It takes 1,585.1–1,586.8 ms. That is 1.006–1.008× the same spills written by hand, and 1.39× the
+      ideal of 1,140.4–1,141.5 ms (an estimate built on C `qsort` and zlib's own time).
+    - Sorting is 48%, zlib 34%.
+    - CPython's `list.sort` is only 1.31–1.32× glibc's `qsort` on the same groups.
+
+    Résumé: unchanged.
 
 ## Benchmarks
 
@@ -1085,3 +1094,4 @@ quiet-host values are the rows marked "quiet".
 | `2d8b6a7` | The same five times, 489.6 MiB | 0.605–0.626 s, CPU 0.93–0.96 s; 0.941–0.944 s, CPU 1.43–1.45 s | 281.0 ms; 228 ms (est.) | 0.600 s; 0.489 s | [019](perf/019-transfer-comparison.md) |
 | `7fc65ac` | Write the 2,176,388 log rows, sorted, as a zlib run, then read it back, CPU 3 | 665.4–669.9 ms and 261.9–263.7 ms; 20,079,194 bytes, 5.1× smaller | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [020](perf/020-runs.md) |
 | `85c2fda` | The same with the end marker; `7fc65ac` alongside | 655.1–670.7 ms and 262.2 ms; 0.993–1.006× and 1.000–1.002× `7fc65ac` | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [021](perf/021-end-marker.md) |
+| `d0982fb` | Spill the 2,176,388 log rows, as 801 block lists, under a 64 MiB budget into four range partitions, CPU 3 | 1,585.1–1,586.8 ms; 20 runs, 22,492,121 bytes | 1,140.4–1,141.5 ms (est.) | 1,572.7–1,576.6 ms | [022](perf/022-spill-buffer.md) |
