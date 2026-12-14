@@ -1522,6 +1522,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      Rejected: a sort-merge join. It would order both sides first, and DESIGN asks only that a join cut a
      stage. Verified: 75 tests pass, and all 5 seeded bugs are caught. The tests check against a
      nested-loop join and a self-join's n² pairs.
+148. **Measure the join (record 038).** It is the first diamond plan: each error's `(path, ms)` joined with
+     its path's request count, both branches reading one `read_csv` node.
+     - **`run_local` takes 424.05 ms over 16 MiB,** 1.96× the cheapest CPython found and 37.5× an
+       estimated ideal.
+     - **The join alone takes 35.41 ms, 1.02× a plain dict lookup.**
+     - **Nearly half of it is in collections.** A nested `(key, (v, w))` output tuple is tracked when it is
+       created; a flat one of `str` and `int` is not.
 
 ## Benchmarks
 
@@ -1584,3 +1591,4 @@ quiet-host values are the rows marked "quiet".
 | `4ba1003` | `order` of the reference job's 7-node plan, and of a 5,001-node chain, CPU 3 | 12.40 µs [12.36–12.77]; 8,745 µs [8,695–8,866] | 0.035 µs; 25 µs (est.) | 1.76 µs, depth-first; 2,124 µs, Kahn's | [035](perf/035-plan-order.md) |
 | `6cb42ce` | `run_local` of the reference pipeline over 16 MiB, 348,218 rows, CPU 3 | 404.5 ms [396.4–410.1] | 12.4 ms (est.) | 143.2 ms, `rsplit` and two C-key sorts | [036](perf/036-local-run.md) |
 | `a9dbff9` | `run_local` of DESIGN's reference job over 16 MiB, 348,218 rows, CPU 3 | 322.22 ms [317.44–326.06] | 6.52 ms (est.) | 106.23 ms, `Counter` of `rsplit` paths | [037](perf/037-group-reduce.md) |
+| `dcf37e3` | `run_local` of a diamond join over 16 MiB, 348,218 rows, CPU 3 | 424.05 ms [413.14–426.16] | 11.31 ms (est.) | 216.24 ms, `rsplit` triples, a `Counter` and lookups | [038](perf/038-join.md) |
