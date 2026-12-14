@@ -76,3 +76,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 61 | `8411049` | Delete a coordinator's segments however it ends | [024](024-owned-cleanup.md) |
 | 62 | `b03ccdc` | Record the perf of the coordinator's cleanup | PROGRESS entry 62; perf 014 |
 | 63 | `632dcd6` | Explain the coordinator's cleanup | PROGRESS entry 63 |
+| 64 | `724443f` | Time a transfer between two processes | [025](025-transfer-harness.md) |

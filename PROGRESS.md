@@ -624,6 +624,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     All five seeded bugs are caught. One, the coordinator keeping its copy of the producer's control
     socket, is caught only by the suite's timeout: the coordinator never sees end of file.
+65. **Explain the transfer harness.** `explanations/025-transfer-harness.md` traces `transfer` under
+    `strace -f`: the method's socket pair and the control pair, the fork, "1498500" bytes reported,
+    the go, three 504,815-byte frames and `None`, then the producer's CPU time and the reaping. It
+    covers why the producer loads its own rows, `getrusage` against `time.process_time`, why the
+    coordinator closes its copy of the producer's end, and the five seeded bugs.
 
 ## Benchmarks
 
