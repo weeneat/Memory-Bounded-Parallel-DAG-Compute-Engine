@@ -106,3 +106,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 91 | `327dd71` | Explain the runs | PROGRESS entry 91 |
 | 92 | `85c2fda` | End each run with a zero length | [036](036-end-marker.md) |
 | 93 | `241bd8d` | Record the end marker's cost | PROGRESS entry 93 |
+| 94 | `1a85e28` | Explain the end marker | PROGRESS entry 94 |

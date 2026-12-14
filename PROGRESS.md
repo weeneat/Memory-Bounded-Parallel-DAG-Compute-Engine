@@ -1028,6 +1028,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It covers why no block can have length 0 (zlib's smallest output is 8 bytes), why `:=` needs its
     parentheses, and why the cuts must shrink the file in order. A run cut and then extended with zeros
     still reads as shorter, and the engine never grows a run.
+95. **Hold records and spill them sorted.** `SpillBuffer(prefix, budget, bounds)` takes lists of records
+    and charges each its length plus `OVERHEAD`, 56 bytes. Before a list would take the charge past 80%
+    of the budget, it sorts what it holds. It cuts the sorted list at the range bounds with `bisect`,
+    and writes one run per partition that has records. `finish` spills the rest and returns
+    `(partition, path, size)` for every run.
+
+    Decision: charge a fixed overhead, as DESIGN.md asks, so that spill points repeat exactly. It was
+    measured for the log rows at 47.3 bytes of RSS beyond each row's payload, plus 8 for a partition's
+    slice while spilling (`work/row_overhead_probe.py`). Rejected: reading RSS while running, which
+    would move the spill points from run to run.
+
+    Verified: 49 tests pass. All ten seeded bugs are caught.
 
 ## Benchmarks
 

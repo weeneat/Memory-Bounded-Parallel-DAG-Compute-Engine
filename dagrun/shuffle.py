@@ -5,6 +5,7 @@ dagrun.shm's format: a marshalled list of records. A zero length ends the run. A
 at a time, so that heapq.merge can merge many runs under a worker's memory cap.
 """
 
+import bisect
 import marshal
 import struct
 import zlib
@@ -14,6 +15,9 @@ from dagrun.shm import VERSION, cuts
 LENGTH = struct.Struct("<I")  # the compressed size of the block that follows
 END = LENGTH.pack(0)  # no block compresses to nothing, so a zero length can mark the run's end
 LEVEL = 1  # zlib's fastest level, since a run is written once and read once
+# What a held record costs beyond its length, measured for log rows: 47.3 bytes of object header,
+# allocator rounding and list slot, plus 8 for its slot in a partition's slice while spilling
+OVERHEAD = 56
 
 
 def write_run(path, records):
@@ -35,3 +39,41 @@ def read_run(path):
                 raise EOFError(f"the run {path} ends without its end marker")
             (length,) = LENGTH.unpack(header)
             yield from marshal.loads(zlib.decompress(f.read(length)))
+
+
+class SpillBuffer:
+    """A map task's records, held until they would pass 80% of budget bytes, then sorted and spilled.
+
+    Each spill writes one run per range partition. bounds lists the first record of each partition but
+    the first, in order: partition p holds the records r with bounds[p - 1] <= r < bounds[p].
+    """
+
+    def __init__(self, prefix, budget, bounds=()):
+        self.prefix, self.limit, self.bounds = prefix, budget * 4 // 5, [*bounds, None]
+        self.records, self.held, self.runs = [], 0, []  # runs: (partition, path, size), in spill order
+
+    def extend(self, records):
+        """Hold a list of records, first spilling what is held if they would take it past the limit."""
+        cost = sum(map(len, records)) + OVERHEAD * len(records)  # the same records always cost the same
+        if self.held + cost > self.limit and self.records:
+            self.spill()
+        self.records += records
+        self.held += cost
+
+    def spill(self):
+        """Sort what is held and write each partition's share of it as a run."""
+        self.records.sort()
+        start = 0
+        for partition, bound in enumerate(self.bounds):
+            end = len(self.records) if bound is None else bisect.bisect_left(self.records, bound, start)
+            if start < end:
+                path = f"{self.prefix}-{len(self.runs)}"
+                self.runs.append((partition, path, write_run(path, self.records[start:end])))
+            start = end
+        self.records, self.held = [], 0
+
+    def finish(self):
+        """Spill what is still held and return every run as (partition, path, size)."""
+        if self.records:
+            self.spill()
+        return self.runs
