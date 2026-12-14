@@ -94,3 +94,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 79 | `9ac3414` | Write whole lists of records | [031](031-whole-lists.md) |
 | 80 | `9cd33fd` | Record the whole-list writer | PROGRESS entry 80 |
 | 81 | `0ab7793` | Explain the whole-list writer | PROGRESS entry 81 |
+| 82 | `03fffc3` | Reap the producer when the consumer fails | [032](032-reap-the-producer.md) |

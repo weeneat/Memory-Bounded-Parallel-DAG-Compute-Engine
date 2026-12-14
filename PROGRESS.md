@@ -874,6 +874,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     a segment. `transfer()` must raise within 2 s with the producer already reaped. All six seeded
     bugs are caught: no kill, no reap, no close, a swallowed exception, `except Exception` and
     SIGTERM.
+83. **Explain the producer's reaping.** `explanations/032-reap-the-producer.md` runs one scenario
+    through `9cd33fd`'s `transfer()` and the new one: a consumer that fails while its producer still
+    has a segment to write.
+    - The old version raised in 1 ms with the producer running, and 1.5 s later its segment was
+      left in `/dev/shm`.
+    - The new one kills and reaps first, as `strace -f` shows, and leaves nothing.
+
+    It covers `BaseException`, SIGKILL against SIGTERM, zombies and why the kill cannot reach a
+    reused PID, and the test's `reap` helper. It notes that the worker pool's `close` waits for a
+    stuck task, a trap for milestone 3.
 
 ## Benchmarks
 
