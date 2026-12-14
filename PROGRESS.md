@@ -34,7 +34,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
-| Zero-copy and caps | In progress | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56). |
+| Zero-copy and caps | In progress | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61). |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
 | Lineage and speculation | Planned | — |
@@ -541,6 +541,30 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - the sticky bit behind `PermissionError`;
     - why zombies and reused pids count as running, which keeps data rather than deleting it;
     - the six seeded bugs.
+61. **Delete a coordinator's segments however it ends.** `owned()`, in `dagrun/segments.py`, is a
+    context manager for a coordinator's work. It sweeps first and yields the prefix `dagrun-<pid>-`
+    for this coordinator's segment names. When the work ends, by returning, raising, Ctrl-C or
+    `SIGTERM`, it deletes every segment with that prefix.
+    - Python raises `KeyboardInterrupt` on `SIGINT`, which unwinds through the `finally`.
+    - `SIGTERM` would end the process without running any Python code. So `owned()` installs a
+      handler that raises `SystemExit(143)`, and restores the previous handler at the end.
+    - `SIGKILL` runs nothing, and the next coordinator's sweep deletes what it left.
+
+    Decision: `try`/`finally` in a context manager. Rejected:
+    - `atexit`, which runs neither on a signal Python does not handle nor after `os._exit`.
+    - A `SIGTERM` handler that deletes the segments itself. It would run at any point in the
+      coordinator, perhaps between creating a segment and recording it. Raising unwinds to one place.
+
+    Verified: 31 tests pass. A forked coordinator makes three segments, then returns, raises, or
+    sleeps until it gets `SIGINT` or `SIGTERM`. Each time it exits with the expected code and leaves
+    no segment. One killed with `SIGKILL` leaves its three, and the next coordinator's startup deletes
+    them. All six seeded bugs are caught:
+    - no `SIGTERM` handler;
+    - deleting only on success;
+    - no startup sweep;
+    - the handler left in place;
+    - exiting with `os._exit` on `SIGTERM`;
+    - deleting the parent's segments.
 
 ## Benchmarks
 

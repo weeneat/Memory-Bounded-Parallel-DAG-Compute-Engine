@@ -4,8 +4,10 @@ Every segment of a run is named dagrun-<pid>-... after its coordinator's pid, wh
 it: a coordinator finds its own by name, and a later one finds those of coordinators no longer running.
 """
 
+import contextlib
 import os
 import re
+import signal
 
 from dagrun.shm import SHM
 
@@ -47,3 +49,25 @@ def sweep():
     for pid in dead:
         delete(pid)
     return dead
+
+
+def terminate(signum, frame):
+    """Handle SIGTERM as Python handles Ctrl-C: by raising, so that cleanup code runs on the way out."""
+    raise SystemExit(128 + signum)
+
+
+@contextlib.contextmanager
+def owned():
+    """Run a coordinator's work: sweep first, then yield the prefix to name this coordinator's segments.
+
+    However the work ends, by returning, raising, Ctrl-C (SIGINT) or SIGTERM, every segment with the
+    prefix is deleted. SIGKILL runs nothing: the next coordinator's sweep deletes those segments.
+    """
+    sweep()
+    pid = os.getpid()
+    previous = signal.signal(signal.SIGTERM, terminate)
+    try:
+        yield f"dagrun-{pid}-"
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        delete(pid)
