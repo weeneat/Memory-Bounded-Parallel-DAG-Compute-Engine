@@ -51,3 +51,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 36 | `0480349` | Record the perf of the word count | `bench/wordcount.c`: [013](013-c-word-count.md); perf 008 |
 | 37 | `e73149a` | Explain the C word count | PROGRESS entry 37 |
 | 38 | `7abdb39` | Write records into /dev/shm blocks | [014](014-block-writer.md) |
+| 39 | `3fdcebb` | Explain the block writer | PROGRESS entry 39 |
+| 40 | `f59cbbe` | Benchmark the block writer | [015](015-writer-benchmark.md) |

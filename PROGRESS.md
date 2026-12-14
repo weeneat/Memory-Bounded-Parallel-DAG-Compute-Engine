@@ -294,6 +294,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - one fixed buffer filled with `pack_into` and slice assignment: also 1.8× slower.
 
     Verified: 22 tests pass.
+41. **Explain the writer benchmark.** `explanations/015-writer-benchmark.md` traces commit 40 from
+    the log's first three rows, of 48, 45 and 47 bytes, through `one_loop`. It covers the 43-byte
+    partial row that `rpartition` drops, what each timed call does and why it deletes its segment,
+    the six variants behind the baseline, and the test that keeps the baseline byte-identical.
 
 ## Benchmarks
 
