@@ -1,5 +1,6 @@
 import gc
 import os
+import signal
 import socket
 import time
 import unittest
@@ -8,7 +9,7 @@ import warnings
 from bench.transfer import batches, by_descriptor, by_queue, transfer
 from dagrun.ipc import Receiver, send
 from dagrun.segments import owned
-from dagrun.shm import BLOCK, SHM
+from dagrun.shm import BLOCK, SHM, BlockWriter
 
 
 def by_socket():
@@ -33,6 +34,16 @@ def by_socket():
             ours.close()
 
     return produce, consume
+
+
+def reap(pid):
+    """Kill and reap a child that a failed test left running; do nothing if it was reaped already."""
+    try:
+        if os.waitpid(pid, os.WNOHANG) == (0, 0):  # still running, and still this process's child
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+    except ChildProcessError:
+        pass
 
 
 ROWS = [b"%d" % i * (i % 50) for i in range(5_000)] + [b"", b"x" * 100_000, b"end"]  # one row past a block
@@ -83,6 +94,32 @@ class TransferTest(unittest.TestCase):
             self.assertEqual(os.waitpid(-1, os.WNOHANG), (0, 0))
         except ChildProcessError:  # this process has no children at all
             pass
+
+    def test_a_failing_consumer_has_the_producer_killed_and_reaped_before_the_error_goes_on(self):
+        r, w = os.pipe()
+        self.addCleanup(os.close, r)
+        self.addCleanup(os.close, w)
+
+        def method():  # a producer that would write a segment in 5 s, and a consumer that fails first
+            def produce(rows, passes):
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)  # deaf to it, as one stuck in C code would be
+                os.write(w, b"%d" % os.getpid())
+                time.sleep(5)
+                BlockWriter(f"{prefix}late").close()
+
+            def consume():  # fails as owned()'s SIGTERM handler would make it fail
+                pids.append(int(os.read(r, 32)))
+                raise SystemExit(128 + signal.SIGTERM)
+
+            return produce, consume
+
+        pids, start = [], time.monotonic()
+        with owned() as prefix, self.assertRaises(SystemExit):
+            transfer(method, lambda: [], 1)
+        self.addCleanup(reap, pids[0])
+        self.assertLess(time.monotonic() - start, 2)  # killed, not waited for
+        with self.assertRaises(ChildProcessError):  # and reaped
+            os.waitpid(pids[0], os.WNOHANG)
 
     def test_a_queue_delivers_every_row_of_every_pass(self):
         count, nbytes, _, _, _ = transfer(by_queue, lambda: ROWS, 3)

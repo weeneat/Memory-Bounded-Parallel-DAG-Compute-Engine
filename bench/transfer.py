@@ -4,6 +4,7 @@ processes' CPU seconds: run from the repository root as taskset -c 2,3 python3 -
 import multiprocessing
 import os
 import resource
+import signal
 import socket
 import statistics
 import time
@@ -42,18 +43,21 @@ def transfer(method, load, passes):
         finally:
             os._exit(status)
     theirs.close()  # so that recv() sees end of file if the producer dies
-    ready = control.recv(64)
-    if not ready:
+    try:
+        ready = control.recv(64)
+        if not ready:
+            raise RuntimeError("the producer died before it was ready")
+        start, wall = cpu(), time.perf_counter()
+        control.sendall(b"g")
+        count = consume()
+        wall, mine = time.perf_counter() - wall, cpu() - start
+        producer = float(control.recv(64))
+    except BaseException:  # left running, the producer could block forever or write after the cleanup
+        os.kill(pid, signal.SIGKILL)
+        raise
+    finally:
         os.waitpid(pid, 0)
         control.close()
-        raise RuntimeError("the producer died before it was ready")
-    start, wall = cpu(), time.perf_counter()
-    control.sendall(b"g")
-    count = consume()
-    wall, mine = time.perf_counter() - wall, cpu() - start
-    producer = float(control.recv(64))
-    os.waitpid(pid, 0)
-    control.close()
     return count, int(ready), wall, producer, mine
 
 

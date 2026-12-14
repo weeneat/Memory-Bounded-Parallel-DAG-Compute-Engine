@@ -857,6 +857,23 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It covers why a `TypeError` leaves earlier blocks written, `O_CLOEXEC` from PEP 446, and the one
     seeded bug that survives, a short `pwrite`. It also adds the README row for commit 78, which
     commit 79 left out.
+82. **Reap the producer when the consumer fails.** `bench/transfer.py`'s `transfer()` now runs
+    everything after the fork in one `try`.
+    - Any exception, `SystemExit` and `KeyboardInterrupt` included, first kills the producer with
+      SIGKILL.
+    - `finally` always reaps it and closes the control socket.
+
+    Decision: kill, then reap. Rejected:
+    - only reaping, which waits as long as the producer runs: forever for a queue producer blocked
+      on a full pipe;
+    - SIGTERM, which needs the producer's cooperation. Its Python handler runs only when the
+      producer's main thread returns to the interpreter.
+
+    Verified: 43 tests pass. A new test has a consumer fail with `SystemExit(143)`, as `owned()`'s
+    SIGTERM handler would make it. Its producer ignores SIGTERM and sleeps 5 s before it would write
+    a segment. `transfer()` must raise within 2 s with the producer already reaped. All six seeded
+    bugs are caught: no kill, no reap, no close, a swallowed exception, `except Exception` and
+    SIGTERM.
 
 ## Benchmarks
 

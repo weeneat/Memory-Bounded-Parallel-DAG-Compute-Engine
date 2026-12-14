@@ -93,3 +93,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 78 | `814fc44` | Explain the cuts | PROGRESS entry 78 |
 | 79 | `9ac3414` | Write whole lists of records | [031](031-whole-lists.md) |
 | 80 | `9cd33fd` | Record the whole-list writer | PROGRESS entry 80 |
+| 81 | `0ab7793` | Explain the whole-list writer | PROGRESS entry 81 |
