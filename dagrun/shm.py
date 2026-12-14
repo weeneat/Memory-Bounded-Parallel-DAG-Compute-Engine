@@ -36,35 +36,27 @@ class BlockWriter:
     """Write records into a new segment, packed into blocks."""
 
     def __init__(self, name):
-        self.name, self.offset, self.blocks, self.pending, self.size = name, 0, [], [], PREFIX
+        self.name, self.offset, self.blocks = name, 0, []
         # O_EXCL refuses an existing name, so one attempt never overwrites another's output
         self.fd = os.open(os.path.join(SHM, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 
-    def write(self, record):
-        """Append one record, after writing out the current block if the record would not fit in it."""
-        if self.size + PREFIX + len(record) > BLOCK:
-            self.flush()
-        self.pending.append(record)
-        self.size += PREFIX + len(record)
+    def write(self, records):
+        """Write a list of records into as few blocks as hold them; the next call starts a new block."""
+        for start, end, length in cuts(records):
+            self.put(marshal.dumps(records[start:end], VERSION), length)
 
-    def flush(self):
-        """Write the pending records, if any, as one block, so that the next record starts a new block."""
-        if not self.pending:
-            return
-        block = marshal.dumps(self.pending, VERSION)
-        length = len(block)
-        if length != self.size:  # a record other than bytes may not take PREFIX + len() bytes
-            raise TypeError(f"records must be bytes: a block of {length} bytes, not {self.size}")
+    def put(self, block, length):
+        """Write one block, which must be length bytes long, where mmap can map it from."""
+        if len(block) != length:  # a record other than bytes may not take PREFIX + len() bytes
+            raise TypeError(f"records must be bytes: a block of {len(block)} bytes, not {length}")
         if os.pwrite(self.fd, block, self.offset) != length:
             raise OSError(f"short write to {SHM}/{self.name}")
         self.blocks.append((self.name, self.offset, length))
         # mmap maps only from multiples of 4096 bytes on Linux; the gap up to one is left unwritten
         self.offset += length + -length % mmap.ALLOCATIONGRANULARITY
-        self.pending, self.size = [], PREFIX
 
     def close(self):
-        """Write the last block, close the segment and return the descriptors of its blocks."""
-        self.flush()
+        """Close the segment and return the descriptors of its blocks."""
         os.close(self.fd)
         return self.blocks
 

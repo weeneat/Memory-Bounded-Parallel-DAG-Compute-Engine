@@ -13,8 +13,7 @@ PATH = os.path.join(SHM, NAME)
 
 def block_writer(records):
     writer = BlockWriter(NAME)
-    for record in records:
-        writer.write(record)
+    writer.write(records)
     return writer.close()
 
 

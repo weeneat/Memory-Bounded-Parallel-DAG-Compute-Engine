@@ -804,6 +804,32 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It also measures where guessing loses (`work/cuts_worst_b3f5872.py`). With blocks alternating
     between 2 and about 13,000 records, `cuts` looks up 2.5 records per record and takes 135 ns a
     record. That is 2.2× slower than a loop over every row, where log rows run 3.0–3.1× faster.
+79. **Write whole lists of records.** `BlockWriter.write(records)` now takes a list.
+    - It cuts the list with `cuts` and writes each slice with one `marshal.dumps` and one `pwrite`.
+      The writing goes through the new `put(block, length)`, which keeps the size check.
+    - Each call ends its last block. With nothing pending, `flush` is gone, and `close` only closes
+      the descriptor.
+    - The callers pass whole lists:
+      - `bench/transfer.py`'s producer, each pass's rows;
+      - `bench/shm.py`, its 100 MiB of rows;
+      - the capped reader's test, its 32 MiB record and its small one in two calls, which keeps them
+        in two blocks.
+
+    Decision: a whole-list `write` that keeps nothing between calls (record 015, decision 2). A map
+    task writes each reduce partition's records at its end (DESIGN.md, step 4). Each reducer maps only
+    its own blocks, so a call that ends its blocks keeps partitions apart. Rejected:
+    - keeping `write(record)` as well, which leaves two ways to fill a block and a `close` that writes;
+    - carrying a part-filled block into the next call, which would mix two partitions in one block.
+
+    Verified: 42 tests pass. A new test checks that:
+    - each call starts a new block;
+    - an empty list writes none;
+    - `close` frees the descriptor.
+
+    The refused `str` now raises from `write` and leaves no block. Seven of eight seeded bugs are
+    caught. The survivor removes the check for a short `pwrite`, which no test provokes. On tmpfs a
+    write comes up short only when `/dev/shm` fills during it. A later commit can patch `os.pwrite` to
+    test it.
 
 ## Benchmarks
 

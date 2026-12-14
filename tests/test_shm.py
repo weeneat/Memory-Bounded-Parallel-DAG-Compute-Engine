@@ -37,8 +37,7 @@ class BlockWriterTest(unittest.TestCase):
         records = [a, b, b"x" * (2 * BLOCK), tight, b"four"]
         records += [b"%d" % i * (i % 40) for i in range(4_000)]
         writer = self.writer("pack")
-        for record in records:
-            writer.write(record)
+        writer.write(records)
         blocks = writer.close()
         self.assertEqual([r for block in blocks for r in read_records(*block)], records)
         self.assertEqual([length for _, _, length in blocks[:3]], [BLOCK, 2 * BLOCK + 2 * PREFIX, BLOCK - 8])
@@ -52,7 +51,7 @@ class BlockWriterTest(unittest.TestCase):
 
     def test_an_existing_segment_is_never_overwritten_and_no_records_make_no_blocks(self):
         writer = self.writer("once")
-        writer.write(b"first")
+        writer.write([b"first"])
         with self.assertRaises(FileExistsError):
             BlockWriter(writer.name)
         self.assertEqual(read_records(*writer.close()[0]), [b"first"])
@@ -61,8 +60,7 @@ class BlockWriterTest(unittest.TestCase):
     def test_read_block_returns_one_blocks_records_and_leaves_nothing_open_or_mapped(self):
         records = [b"x" * (2 * BLOCK), b""] + [b"%d," % i * (i % 30) for i in range(3_000)] + [b""]
         writer = self.writer("read")
-        for record in records:
-            writer.write(record)
+        writer.write(records)
         blocks = writer.close()
         fds = len(os.listdir("/proc/self/fd"))
         read = [read_block(block) for block in blocks]
@@ -74,10 +72,19 @@ class BlockWriterTest(unittest.TestCase):
 
     def test_a_record_that_is_not_bytes_is_refused_rather_than_misplaced(self):
         writer = self.writer("str")
-        writer.write("é")  # marshal writes it as 2 bytes of UTF-8, though len() counts 1
         with self.assertRaisesRegex(TypeError, "records must be bytes"):
-            writer.flush()
-        os.close(writer.fd)
+            writer.write(["é"])  # marshal writes it as 2 bytes of UTF-8, though len() counts 1
+        self.assertEqual(writer.close(), [])  # nothing was written
+
+    def test_each_call_starts_a_new_block_and_close_releases_the_descriptor(self):
+        fds = len(os.listdir("/proc/self/fd"))
+        writer = self.writer("calls")
+        writer.write([b"a"])
+        writer.write([])  # no records: no block
+        writer.write([b"b", b"c"])
+        blocks = writer.close()
+        self.assertEqual(len(os.listdir("/proc/self/fd")), fds)
+        self.assertEqual([read_records(*block) for block in blocks], [[b"a"], [b"b", b"c"]])
 
 
 class CutsTest(unittest.TestCase):

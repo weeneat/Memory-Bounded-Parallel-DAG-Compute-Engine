@@ -98,8 +98,7 @@ def by_descriptor(prefix):
     def produce(rows, passes):
         for i in range(passes):
             writer = BlockWriter(f"{prefix}transfer{i}")
-            for row in rows:
-                writer.write(row)
+            writer.write(rows)
             send(theirs, (writer.name, writer.close()))
         send(theirs, None)
 
