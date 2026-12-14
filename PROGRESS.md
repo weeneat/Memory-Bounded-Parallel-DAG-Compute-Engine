@@ -1502,6 +1502,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      Rejected: a separate grouped class that alone offers `reduce`. The planner can match
      `group_by_key` followed by `reduce` without it. Verified: 73 tests pass, and all 6 seeded bugs are
      caught.
+145. **Measure grouping and reducing (record 037).** `run_local` runs DESIGN's reference job over the
+     16 MiB slice in 322.2 ms: 3.03× the cheapest CPython found (`Counter` of `rsplit` paths, 106.2 ms)
+     and 49.4× an estimated ideal.
+     - **`group_by_key` and `reduce(SUM)` take 5.74 ms of it,** 1.8%. Reading still dominates.
+     - **Folding pairs as they come in a Python loop is slower,** at 7.90 ms. So a combiner's gain is in
+       memory and shuffle volume, as record 032 found, not in CPU time.
 
 ## Benchmarks
 
@@ -1563,3 +1569,4 @@ quiet-host values are the rows marked "quiet".
 | `4b9ff81` | `PairBuffer.extend` and `spill` of 2,176,388 log pairs, CPU 3 | 217.1 ms [214.1–218.3]; spill 1,536.1 ms [1,527.7–1,558.7] | 24.0 ms (est.); spill ≤ 592.6 ms (est.) | 179.3 ms, locals; spill 1,409.0 ms, a dict of partitions | [034](perf/034-pair-buffer.md) |
 | `4ba1003` | `order` of the reference job's 7-node plan, and of a 5,001-node chain, CPU 3 | 12.40 µs [12.36–12.77]; 8,745 µs [8,695–8,866] | 0.035 µs; 25 µs (est.) | 1.76 µs, depth-first; 2,124 µs, Kahn's | [035](perf/035-plan-order.md) |
 | `6cb42ce` | `run_local` of the reference pipeline over 16 MiB, 348,218 rows, CPU 3 | 404.5 ms [396.4–410.1] | 12.4 ms (est.) | 143.2 ms, `rsplit` and two C-key sorts | [036](perf/036-local-run.md) |
+| `a9dbff9` | `run_local` of DESIGN's reference job over 16 MiB, 348,218 rows, CPU 3 | 322.22 ms [317.44–326.06] | 6.52 ms (est.) | 106.23 ms, `Counter` of `rsplit` paths | [037](perf/037-group-reduce.md) |
