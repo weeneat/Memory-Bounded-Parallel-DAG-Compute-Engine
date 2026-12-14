@@ -1634,6 +1634,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Verified:** 82 tests pass. A new test checks both stages of a fold-by-subtraction job against
        `run_local`, and that the first record comes out after reading 3 lines. All 7 seeded bugs are
        caught.
+164. **Measure a fused stage (record 043).** On the 16 MiB slice, the reference job's fused first stage
+     takes 198.20 ms. That is against 321.92 ms for `run_local` and 292.06 ms for the same steps as lists.
+     It runs no collections, against 174 (66.67 ms) for the lists, since each `Row` is freed before the next
+     is made. Its peak is the read's own 48.2 MiB, against 149.1 MiB.
+     - **Gaps:** 41.4× an ideal of 4.79 ms (estimated), and 1.88× a comprehension that builds no `Row`s.
+     - **A hand-written generator** would gain only 5.1 ms.
+     - **Looking up `head.args["row"]._make` once instead of per row** would save 15.3 ms. That is
+       recorded as the next commit.
 
 ## Benchmarks
 
@@ -1701,3 +1709,4 @@ quiet-host values are the rows marked "quiet".
 | `67f1483` | `stages` of the reference job (6 nodes) and of a 5,001-node chain, CPU 3 | 16.36 µs [15.77–16.52]; 10,662 µs [10,376–10,730] | 0.06 µs; 50 µs (est.) | 5.37 µs; 1,713 µs, a hand-written cutter | [040](perf/040-stages.md) |
 | `1b020c9` | `describe` of the reference job's 3 stages, CPU 3 | 3.22 µs [3.18–3.31] | 0.20 µs (est.) | 1.71 µs, a hand-written formatter | [041](perf/041-describe.md) |
 | `1b83275` | `stages` of a 20,001-node chain, against `67f1483`, alternating, CPU 3 | 37,862–37,914 µs (was 70,513–71,003) | 200 µs (est.) | 8,210–8,280 µs, a hand-written cutter | [042](perf/042-linear-walk.md) |
+| `14827e2` | The reference job's stage 1 fused, 16 MiB slice, 348,218 rows, CPU 3 | 198.20 ms [197.79–200.54]; 0 collections; peak 48.2 MiB | 4.79 ms (est.) | 105.28 ms, one comprehension without `Row`s | [043](perf/043-fuse.md) |
