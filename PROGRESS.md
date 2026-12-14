@@ -358,6 +358,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     Verified: 23 tests pass, and the new test checks that no descriptor or mapping outlives the
     call. All five seeded bugs are caught; one was caught only after the test's records were made to
     end with an empty record.
+48. **Explain the block reader.** `explanations/018-block-reader.md` traces commit 47 reading
+    walkthrough 014's two blocks under `strace`, down to the window's line in `/proc/self/maps`: 16
+    pages, `r--s`, file offset 0x1000. One `read_block` makes seven system calls. Two of them are
+    CPython's `mmap` checking the file's size with `fstat` and keeping a duplicate descriptor
+    until the mapping closes; `trackfd=False` would skip the duplicate. It also checks the exact
+    errors behind the design: read-only writes, offsets, windows past the end, `BufferError`.
 
 ## Benchmarks
 

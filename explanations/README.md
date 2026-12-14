@@ -58,3 +58,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 43 | `4dd55e1` | Explain the C block writer | PROGRESS entry 43 |
 | 44 | `a038f44` | Bind the block header's pack once | [017](017-bound-pack.md) |
 | 45 | `d44abc5` | Record the perf of the faster write | PROGRESS entry 45; perf 010 |
+| 46 | `8a91958` | Explain binding pack once | PROGRESS entry 46 |
+| 47 | `0f3739a` | Read one block by mapping only its pages | [018](018-block-reader.md) |
