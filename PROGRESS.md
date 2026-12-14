@@ -1049,6 +1049,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - CPython's `list.sort` is only 1.31–1.32× glibc's `qsort` on the same groups.
 
     Résumé: unchanged.
+97. **Explain the spill buffer.** `explanations/037-spill-buffer.md` traces six one-byte records, held
+    at 342 bytes against a limit of 838,860.
+    - They are sorted, cut by `bisect_left` at `b"b"` and `b"d"`, and written as three runs.
+    - A seventh record makes a fourth run: partition 1 gets a second one, and the empty partitions get
+      none.
+
+    It covers:
+    - where the 56-byte overhead comes from;
+    - why a fixed charge makes spill points repeat;
+    - `+=` on a list, Timsort, `bisect_left` against `bisect_right`;
+    - the budget arithmetic of the first test.
 
 ## Benchmarks
 
