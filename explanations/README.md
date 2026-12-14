@@ -119,3 +119,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 104 | `2485125` | Run the external sort as a job | [040](040-sort-job.md) |
 | 105 | `9ab2bd5` | Record the job's speed | PROGRESS entry 105 |
 | 106 | `270ce08` | Explain the job | PROGRESS entry 106 |
+| 107 | `1cf9f59` | Check the sort's budget against the worker cap | [041](041-budget-check.md) |
+| 108 | `2a97e18` | Record the budget check's cost | PROGRESS entry 108 |

@@ -34,7 +34,7 @@ close(3)                                = 0
 ```
 
 - **`/proc` files report a size of 0.** The kernel generates their text on each `read`.
-- **One `read` returns all 1,552 bytes.** The generator stops at `VmSize:`, the 18th line, without
+- **One `read` returns all 1,552 bytes.** The generator stops at `VmSize:`, the 19th line, without
   asking for more.
 - **`fstat` and `lseek` are the buffered text layer's set-up.**
 

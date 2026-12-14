@@ -1192,6 +1192,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        64 MiB.
 
      Résumé: the sort bullet gains the check.
+109. **Explain the budget check.** `explanations/041-budget-check.md` covers:
+     - the address-space figures the kernel reports, and that a forked child starts with its parent's
+       28,131,328 bytes;
+     - a refusal one byte past the limit, with nothing made;
+     - a run exactly at the limit, with every worker capped.
+
+     It also covers why the check is necessary but not sufficient, and the mutation-tool bug found
+     while seeding it. It corrects record 026: `VmSize` is the status file's 19th line, not its 18th.
 
 ## Benchmarks
 
