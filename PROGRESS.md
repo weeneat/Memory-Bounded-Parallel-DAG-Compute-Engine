@@ -227,6 +227,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     whose two-worker cut falls inside a 16,000-byte word and that has no final newline. All five
     seeded bugs are caught: even byte cuts, splitting only on spaces, keeping the last count,
     reading one byte past a range, and counting a word once per block.
+33. **Explain the word count.** `explanations/011-word-count.md` walks through commit 32 from
+    `b"to be or\nnot to be"` on two workers to the merged `Counter`. It explains why no word is
+    counted in pieces and covers the five seeded bugs. Its question uses a measurement: merging four
+    50,000-word `Counter`s takes 18.9 ms, 0.31 ms of it the first merge, which `dict.update` does in C.
 
 ## Benchmarks
 

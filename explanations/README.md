@@ -43,3 +43,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 28 | `6c7591d` | Explain forked workers | PROGRESS entry 28 |
 | 29 | `b7ac409` | Explain the worker benchmarks | PROGRESS entry 29 |
 | 30 | `91e8885` | Explain the pool | PROGRESS entry 30 |
+| 31 | `aa143ca` | Explain the pool benchmarks | PROGRESS entry 31 |
+| 32 | `c7cb421` | Count words in parallel | [011](011-word-count.md) |
