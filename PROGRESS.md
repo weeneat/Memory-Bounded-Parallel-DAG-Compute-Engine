@@ -1575,6 +1575,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      Rejected: keeping a shared node's output between stages, which would need storage the engine does
      not have. Verified: 80 tests pass, and all 8 seeded bugs are caught; a first version of one bug was
      the same as the code.
+154. **Measure cutting into stages (record 040).** `stages` cuts DESIGN's reference job in 16.36 µs. 11.02 µs
+     of that is `order`'s `graphlib`, and the total is 3.05× a hand-written cutter.
+     - **The narrow walk's `insert(0, ...)` is quadratic.** On chains of 5,001 and 20,001 nodes, the walks
+       take 2.1 and 33.9 ms; 4× the nodes cost 16.1× the time.
+     - Decision: fix it by appending and reversing once, in its own commit.
 
 ## Benchmarks
 
@@ -1639,3 +1644,4 @@ quiet-host values are the rows marked "quiet".
 | `a9dbff9` | `run_local` of DESIGN's reference job over 16 MiB, 348,218 rows, CPU 3 | 322.22 ms [317.44–326.06] | 6.52 ms (est.) | 106.23 ms, `Counter` of `rsplit` paths | [037](perf/037-group-reduce.md) |
 | `dcf37e3` | `run_local` of a diamond join over 16 MiB, 348,218 rows, CPU 3 | 424.05 ms [413.14–426.16] | 11.31 ms (est.) | 216.24 ms, `rsplit` triples, a `Counter` and lookups | [038](perf/038-join.md) |
 | `6169beb` | `Dataset.write`'s lines for 99,375 sorted records, 1.86 MB, to ext4, CPU 3 | 45.02 ms [44.24–47.73] | 1.35 ms (est.) | 25.52 ms, one `write` of joined f-strings | [039](perf/039-write.md) |
+| `67f1483` | `stages` of the reference job (6 nodes) and of a 5,001-node chain, CPU 3 | 16.36 µs [15.77–16.52]; 10,662 µs [10,376–10,730] | 0.06 µs; 50 µs (est.) | 5.37 µs; 1,713 µs, a hand-written cutter | [040](perf/040-stages.md) |
