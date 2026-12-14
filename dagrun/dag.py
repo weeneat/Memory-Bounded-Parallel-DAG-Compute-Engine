@@ -85,6 +85,42 @@ class Dataset:
             csv.writer(f, lineterminator="\n").writerows(run_local(self.node))
 
 
+WIDE = {"group_by_key", "join", "sort_by"}  # operators that read their input shuffled: each starts a stage
+
+
+class Stage:
+    """Nodes run in one pass over a partition: a source or wide node, then the narrow ones after it; the
+    stages its first node reads; and how its output is cut: "hash" by key, a sort_by node's ranges or
+    None, for the plan's result."""
+
+    def __init__(self, nodes, parents, shuffle):
+        self.nodes, self.parents, self.shuffle = nodes, parents, shuffle
+
+    def __repr__(self):
+        return " -> ".join(node.op for node in self.nodes)
+
+
+def stages(sink):
+    """Cut the plan ending at sink into stages, each after the stages it reads. A narrow node that two
+    stages read is computed in each, as Spark does: nothing between shuffles is kept."""
+    order(sink)  # a cycle raises here, before the walks below could follow it forever
+    made, ordered = {}, []
+    def stage_of(tail, shuffle):
+        if (tail, shuffle) not in made:
+            nodes = [tail]
+            while nodes[0].op not in WIDE and nodes[0].parents:  # a narrow node has one parent
+                nodes.insert(0, nodes[0].parents[0])
+            head = nodes[0]
+            cut = "hash" if head.op in ("group_by_key", "join") else head  # how head's inputs are shuffled
+            parents = [stage_of(parent, cut) for parent in head.parents] if head.op in WIDE else []
+            made[tail, shuffle] = Stage(nodes, parents, shuffle)
+            ordered.append(made[tail, shuffle])  # after its parents, which stage_of just made
+        return made[tail, shuffle]
+
+    stage_of(sink, None)
+    return ordered
+
+
 def read_local(node):  # empty lines are skipped, as a map task skips them
     with open(node.args["path"], encoding="utf-8", newline="") as f:
         return [node.args["row"](*line.split(",")) for line in f.read().split("\n") if line]

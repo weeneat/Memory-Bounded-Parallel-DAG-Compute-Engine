@@ -5,7 +5,7 @@ import os
 import tempfile
 import unittest
 
-from dagrun.dag import SUM, Dataset, Node, order
+from dagrun.dag import SUM, Dataset, Node, order, stages
 
 
 class OrderTest(unittest.TestCase):
@@ -126,3 +126,36 @@ class DatasetTest(unittest.TestCase):
             self.assertEqual(f.read(), b'"/api/items/0,GET","say ""200""",0\n')
         with open(out, newline="") as f:
             self.assertEqual(list(csv.reader(f)), [["/api/items/0,GET", 'say "200"', "0"]])
+
+
+class StagesTest(unittest.TestCase):
+    def setUp(self):
+        self.rows = Dataset.read_csv("access.csv", ("ts", "method", "path", "status", "ms"))  # never read
+
+    def test_the_reference_job_has_three_stages_cut_at_group_by_key_and_sort_by(self):
+        job = (self.rows.filter(lambda r: r.status.startswith("5")).map(lambda r: (r.path, 1))
+               .group_by_key().reduce(SUM).sort_by(lambda kv: (-kv[1], kv[0])))
+        plan = stages(job.node)
+        self.assertEqual([repr(s) for s in plan],
+                         ["read_csv -> filter -> map", "group_by_key -> reduce", "sort_by"])
+        self.assertEqual([s.parents for s in plan], [[], [plan[0]], [plan[1]]])
+        self.assertEqual([s.shuffle for s in plan], ["hash", job.node, None])  # ranges of the sort_by key
+
+    def test_a_node_read_through_two_shuffles_is_computed_once_for_each(self):
+        x = self.rows.map(lambda r: (r.path, int(r.ms)))
+        by_ms = x.sort_by(lambda kv: kv[1])
+        plan = stages(x.group_by_key().join(by_ms).node)
+        self.assertEqual([repr(s) for s in plan],
+                         ["read_csv -> map", "group_by_key", "read_csv -> map", "sort_by", "join"])
+        self.assertEqual([[plan.index(p) for p in s.parents] for s in plan], [[], [0], [], [2], [1, 3]])
+        self.assertEqual([s.shuffle for s in plan], ["hash", "hash", by_ms.node, "hash", None])
+        self.assertIs(plan[0].nodes[1], plan[2].nodes[1])  # one node, run in two stages
+
+    def test_a_self_join_reads_one_stage_twice_and_a_cycle_is_rejected(self):
+        x = self.rows.map(lambda r: (r.path, int(r.ms)))
+        first, join = stages(x.join(x).node)
+        self.assertEqual((join.parents, first.shuffle), ([first, first], "hash"))
+        node = Node("map", [self.rows.node])
+        node.parents.append(node)
+        with self.assertRaisesRegex(ValueError, "^cycle: "):
+            stages(node)

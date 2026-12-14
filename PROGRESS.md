@@ -1565,6 +1565,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - why a failed plan leaves the file truncated.
 
      It also corrects entry 150's seeded-bug count to 6.
+153. **Cut a plan into stages.** `stages(sink)` starts a stage at each source and each `group_by_key`,
+     `join` and `sort_by`, and fuses the narrow nodes after it into the same stage. Each stage records the
+     stages it reads, and how its output is shuffled for its reader: by key hash, by a `sort_by`'s
+     ranges, or not at all.
+     - **DESIGN's reference job gives three stages.**
+     - **A node read through two shuffles is computed once for each,** as Spark does.
+
+     Rejected: keeping a shared node's output between stages, which would need storage the engine does
+     not have. Verified: 80 tests pass, and all 8 seeded bugs are caught; a first version of one bug was
+     the same as the code.
 
 ## Benchmarks
 

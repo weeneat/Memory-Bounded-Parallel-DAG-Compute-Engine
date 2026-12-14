@@ -164,3 +164,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 149 | `ad88d51` | Explain the join | PROGRESS entry 149 |
 | 150 | `6169beb` | Write a Dataset to a CSV file | [056](056-write.md) |
 | 151 | `753a21f` | Measure writing | PROGRESS entry 151 |
+| 152 | `f1c5d65` | Explain writing | PROGRESS entry 152 |
