@@ -1,6 +1,7 @@
 """The external sort: sample range bounds, spill sorted runs from map tasks, merge each range."""
 
 import contextlib
+import functools
 import os
 import random
 import resource
@@ -55,12 +56,21 @@ def run(task):
 
 
 def external_sort(path, out, workers, *, budget=64 << 20, cap=None, spill_dir=None):
-    """Sort path's lines into the new file out on forked workers, as LC_ALL=C sort would.
+    """Sort path's lines into the new file out on forked workers, as LC_ALL=C sort would: each map task
+    spills sorted runs past 80% of budget bytes, and each sampled range of lines is one reduce task."""
+    bounds = sample_bounds(path, workers)
+    return run_job(path, out, workers, functools.partial(map_task, bounds=bounds), reduce_task,
+                   len(bounds) + 1, budget=budget, cap=cap, spill_dir=spill_dir)
 
-    Each map task spills past 80% of budget bytes. A forked worker starts with this process's address
-    space, so budget must fit in cap, the limit on each worker's, less that. The runs go to a directory
-    made in spill_dir, or else beside out, and removed however the job ends. Returns the number of runs,
-    the bytes spilled and each worker's peak RSS, by pid.
+
+def run_job(path, out, workers, map_task, reduce_task, partitions, *, budget, cap, spill_dir):
+    """Run map_task(path, start, end, prefix, budget) on workers ranges of path's lines, then
+    reduce_task(paths, part) on each partition's runs, on forked workers, and join the parts into out.
+
+    A forked worker starts with this process's address space, so budget must fit in cap, the limit on
+    each worker's, less that. The runs go to a directory made in spill_dir, or else beside out, and
+    removed however the job ends. Returns the number of runs, the bytes spilled and each worker's peak
+    RSS, by pid.
     """
     if cap is not None and budget > cap - (mapped := vm_size()):  # checked before anything is made
         raise ValueError(f"budget {budget:,} exceeds cap {cap:,} less the {mapped:,} bytes mapped here")
@@ -68,12 +78,11 @@ def external_sort(path, out, workers, *, budget=64 << 20, cap=None, spill_dir=No
     fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # fail now, not after sorting
     try:
         with tempfile.TemporaryDirectory(prefix="dagrun-spill-", dir=spill_dir) as spill:
-            bounds = sample_bounds(path, workers)
             with contextlib.closing(Pool(run, workers, cap)) as pool:  # reaped before their runs go
-                maps = pool.map([(map_task, (path, start, end, f"{spill}/m{i}", budget, bounds))
+                maps = pool.map([(map_task, (path, start, end, f"{spill}/m{i}", budget))
                                  for i, (start, end) in enumerate(split_ranges(path, workers))])
                 runs = [entry for result, _, _ in maps for entry in result]  # by map task, then by spill
-                parts = [f"{spill}/part{p}" for p in range(len(bounds) + 1)]
+                parts = [f"{spill}/part{p}" for p in range(partitions)]
                 reduces = pool.map([(reduce_task, ([name for q, name, _ in runs if q == p], part))
                                     for p, part in enumerate(parts)])
             for part in parts:  # the kernel appends each part to out, with no copy through Python

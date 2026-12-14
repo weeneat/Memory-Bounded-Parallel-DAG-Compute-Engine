@@ -1296,6 +1296,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 121. **Explain the reduce's fold.** `explanations/046-fold-runs.md` traces three runs through
      `heapq.merge`, `groupby` and `reduce`. It quotes how `heapq.merge` breaks ties between equal keys
      by run, and shows the order of the runs changing a float sum's last bit.
+122. **Share the job's scaffolding.** `run_job(path, out, workers, map_task, reduce_task, partitions)`
+     holds what `external_sort` did around its tasks: the budget check, the spill directory, the
+     exclusive output, the pool, `sendfile` and the cleanup. `external_sort` samples its bounds and
+     passes `functools.partial(map_task, bounds=bounds)`. Sampling now runs before the output is
+     created; it only reads.
+
+     Rejected: moving `run_job` to its own module, which would move 35 lines and change where the
+     tests patch `run`.
+
+     Verified: 62 tests pass unchanged, and all 5 seeded bugs in the new paths are caught.
 
 ## Benchmarks
 
