@@ -457,6 +457,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Decision: keep the cap and the failure reports as they are, and fork workers before the
     coordinator grows. Perf: [012](perf/012-worker-cap.md).
+55. **Explain the worker cap.** `explanations/021-worker-cap.md` traces commit 53's test as a run under
+    `strace -ff`:
+    - the child sets the cap with one `prlimit64`;
+    - it maps its `Receiver`'s 256 KiB buffer under the cap;
+    - it is refused 128 MiB by two `mmap`s and a `brk`, and CPython raises `MemoryError`, which
+      `serve()` reports.
+
+    It covers soft and hard limits: raising the cap back fails with `ValueError`. It also explains why
+    the cap is set after the fork, why `RLIMIT_AS` and not `RLIMIT_DATA` or a cgroup, and the seven
+    seeded bugs.
 
 ## Benchmarks
 
