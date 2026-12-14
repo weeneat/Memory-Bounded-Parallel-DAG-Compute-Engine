@@ -1165,6 +1165,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        alone, and the clock explains only 1.045× of that; the rest is the shared L3 and DRAM.
 
      Résumé: a bullet for the external sort.
+106. **Explain the job.** `explanations/040-sort-job.md` traces eight lines through two workers. It covers:
+     - the tasks sent and the results received;
+     - the `sendfile` calls;
+     - a failing job that leaves nothing behind;
+     - the coordinator's system calls under `strace`: `O_EXCL`, the `0700` spill directory, `clone`,
+       `prlimit64`, `wait4` before `sendfile`, and `unlinkat` through a descriptor.
+
+     It explains the order of the cleanup, why `copy_file_range` was rejected, and each seeded bug.
 
 ## Benchmarks
 

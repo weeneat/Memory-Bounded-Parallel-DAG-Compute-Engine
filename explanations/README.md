@@ -116,3 +116,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 101 | `ef75910` | Add the external sort's tasks | [039](039-sort-tasks.md) |
 | 102 | `8a8c3b5` | Record the sort tasks' speed | PROGRESS entry 102 |
 | 103 | `8f5f8f2` | Explain the sort's tasks | PROGRESS entry 103 |
+| 104 | `2485125` | Run the external sort as a job | [040](040-sort-job.md) |
+| 105 | `9ab2bd5` | Record the job's speed | PROGRESS entry 105 |
