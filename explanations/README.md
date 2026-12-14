@@ -109,3 +109,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 94 | `1a85e28` | Explain the end marker | PROGRESS entry 94 |
 | 95 | `d0982fb` | Hold records and spill them sorted | [037](037-spill-buffer.md) |
 | 96 | `f820148` | Record the spill buffer's speed | PROGRESS entry 96 |
+| 97 | `2ab70b9` | Explain the spill buffer | PROGRESS entry 97 |

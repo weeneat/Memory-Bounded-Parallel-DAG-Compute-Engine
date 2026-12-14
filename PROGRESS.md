@@ -1060,6 +1060,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - why a fixed charge makes spill points repeat;
     - `+=` on a list, Timsort, `bisect_left` against `bisect_right`;
     - the budget arithmetic of the first test.
+98. **Merge runs and write lines.**
+    - `merge_runs(paths)` is `heapq.merge` over one `read_run` stream per path, as the brief asks. It
+      holds one block of each run.
+    - `write_lines(path, records)` writes a reduce task's output to a new file. It joins batches of 4,096
+      records in C and writes each batch with one call.
+
+    Decision: batches through `itertools.islice`, with `iter()` first so that a list is read once. Rejected:
+    - a `write` per record, a Python call each time;
+    - `itertools.batched`, which needs Python 3.12.
+
+    Verified: 51 tests pass. Merging three runs of 101,000 records peaks at 1.31 MB traced, under the
+    test's 2 MiB bound. All six seeded bugs are caught, among them a merge that sorts everything at once.
 
 ## Benchmarks
 

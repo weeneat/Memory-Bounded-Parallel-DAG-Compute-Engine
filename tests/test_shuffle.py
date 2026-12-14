@@ -1,3 +1,4 @@
+import itertools
 import os
 import tempfile
 import tracemalloc
@@ -5,7 +6,7 @@ import unittest
 import zlib
 
 from dagrun.shm import BLOCK
-from dagrun.shuffle import LENGTH, OVERHEAD, SpillBuffer, read_run, write_run
+from dagrun.shuffle import LENGTH, OVERHEAD, SpillBuffer, merge_runs, read_run, write_lines, write_run
 
 
 class RunTest(unittest.TestCase):
@@ -46,6 +47,30 @@ class RunTest(unittest.TestCase):
                 os.truncate(self.path, length)
                 with self.assertRaises(error):
                     list(read_run(self.path))
+
+
+    def test_runs_merge_into_one_sorted_stream_holding_a_block_of_each(self):
+        rows = [b"%07d" % (i * 7919 % 300_000) for i in range(300_000)]
+        paths = [f"{self.path}{i}" for i in range(4)]
+        for i, path in enumerate(paths[:3]):
+            write_run(path, sorted(rows[i::3] + rows[:1_000]))  # each also holds the first 1,000 rows
+        write_run(paths[3], [])
+        expected = sorted(rows + rows[:1_000] * 3)[:3_003]
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        self.assertEqual(list(itertools.islice(merge_runs(paths), 3_003)), expected)
+        self.assertLess(tracemalloc.get_traced_memory()[1], 2 << 20)  # the merge holds three blocks
+        self.assertEqual(sum(1 for _ in merge_runs(paths)), 303_000)
+
+    def test_lines_are_written_in_batches_to_a_new_file(self):
+        rows = (b"%d" % i for i in range(10_000))  # more than two batches, from a generator
+        self.assertEqual(write_lines(self.path, rows), 38_890 + 10_000)
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), b"".join(b"%d\n" % i for i in range(10_000)))
+        with self.assertRaises(FileExistsError):
+            write_lines(self.path, [b"other"])
+        self.assertEqual(write_lines(self.path + "empty", []), 0)
+        self.assertEqual(write_lines(self.path + "list", [b"x"] * 5_000), 10_000)  # a list is read once too
 
 
 class SpillBufferTest(unittest.TestCase):

@@ -6,6 +6,8 @@ at a time, so that heapq.merge can merge many runs under a worker's memory cap.
 """
 
 import bisect
+import heapq
+import itertools
 import marshal
 import struct
 import zlib
@@ -39,6 +41,22 @@ def read_run(path):
                 raise EOFError(f"the run {path} ends without its end marker")
             (length,) = LENGTH.unpack(header)
             yield from marshal.loads(zlib.decompress(f.read(length)))
+
+
+
+def merge_runs(paths):
+    """Yield the records of the sorted runs at paths as one sorted stream, holding one block of each."""
+    return heapq.merge(*map(read_run, paths))
+
+
+def write_lines(path, records):
+    """Write records to a new file at path, each followed by a newline, and return the file's size."""
+    records = iter(records)  # islice below must resume where the last batch stopped, not restart
+    with open(path, "xb") as f:
+        while batch := list(itertools.islice(records, 4096)):  # join a batch in C, then write it once
+            f.write(b"\n".join(batch))
+            f.write(b"\n")
+        return f.tell()
 
 
 class SpillBuffer:
