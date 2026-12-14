@@ -1,4 +1,5 @@
 import os
+import resource
 import select
 import signal
 import unittest
@@ -7,9 +8,15 @@ from dagrun.ipc import Receiver, send
 from dagrun.workers import start_worker
 
 
+def vm_size():
+    """The bytes of address space this process has mapped: what RLIMIT_AS limits."""
+    with open("/proc/self/status") as f:
+        return next(int(line.split()[1]) * 1024 for line in f if line.startswith("VmSize:"))
+
+
 class WorkerTest(unittest.TestCase):
-    def start(self, handler, inherited=()):
-        pid, sock = start_worker(handler, inherited)
+    def start(self, handler, inherited=(), cap=None):
+        pid, sock = start_worker(handler, inherited, cap)
         sock.settimeout(5)  # a lost reply fails the test instead of hanging it
         self.addCleanup(self.reap, pid, sock)
         return pid, sock
@@ -56,3 +63,21 @@ class WorkerTest(unittest.TestCase):
         send(sock, (0, None))
         self.assertRaises(EOFError, Receiver(sock).receive)
         self.assertEqual(self.exit_code(pid), 3)
+
+    def test_a_capped_worker_reports_an_allocation_past_its_cap_and_keeps_serving(self):
+        def allocate(n):  # the worker's limits, and n bytes allocated
+            return resource.getrlimit(resource.RLIMIT_AS), len(bytearray(n))
+
+        before = resource.getrlimit(resource.RLIMIT_AS)
+        cap = vm_size() + 64 * 2**20  # the worker starts with all of this process's mappings
+        pid, sock = self.start(allocate, cap=cap)
+        for message in ((0, 1000), (1, 128 * 2**20), (2, 1000)):
+            send(sock, message)
+        replies, receiver = [], Receiver(sock)
+        while len(replies) < 3:
+            replies += receiver.receive()
+        self.assertEqual(replies[0], (0, True, ((cap, cap), 1000)))
+        self.assertEqual(replies[1][:2], (1, False))
+        self.assertIn("MemoryError", replies[1][2])
+        self.assertEqual(replies[2], (2, True, ((cap, cap), 1000)))
+        self.assertEqual(resource.getrlimit(resource.RLIMIT_AS), before)  # the coordinator's is unchanged

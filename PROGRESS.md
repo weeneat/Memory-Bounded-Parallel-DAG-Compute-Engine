@@ -19,8 +19,10 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   - shared-memory record writes became 1.4× faster (239 → 175 ns a row) after specialized bytecode
     showed CPython 3.12+ compiling calls on an imported name without its method-call fast path.
 - Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
-  pickle frames: four workers run CPU-bound tasks 3.6–3.8× faster than one process, within 0–4% of
-  free-running processes, and the tests catch 30 of 31 deliberately seeded bugs.
+  pickle frames, and caps each worker's address space with `RLIMIT_AS`, so that an allocation past the
+  cap becomes a reported task failure: four workers run CPU-bound tasks 3.6–3.8× faster than one
+  process, within 0–4% of free-running processes, and the tests catch 37 of 38 deliberately seeded
+  bugs.
 - Diagnosed a parallel word count's 1.85–1.96× four-core ceiling with clock sampling, contention
   experiments and a C baseline: the laptop's clock falls from 4.6 to 3.0 GHz under sustained load, and
   four 3.1 MB hash tables overflow the shared 12 MiB L3 (+38% cycles per word), while the engine's
@@ -413,6 +415,34 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
       length read becomes one load and a `bswap`.
     - It tests the program's limit: a line longer than a block makes glibc's checked `memcpy` abort
       the program (status 134), leaving the segment to delete by hand.
+53. **Cap each worker's address space.** `start_worker(handler, inherited, cap)` sets `RLIMIT_AS` in
+    the forked child before it serves: soft and hard limit alike, so that no task can raise it again.
+    `Pool(handler, n, cap)` gives every worker the cap.
+    - A task that allocates past the cap gets a `MemoryError`. `serve()` already reports that as a
+      failed task, and the worker goes on serving.
+    - The cap counts the worker's whole address space, including what it inherits from the
+      coordinator at the fork.
+
+    Decision: `RLIMIT_AS`, as DESIGN.md specifies. Rejected:
+    - `RLIMIT_DATA`. A child limited to 16 MiB above its use was refused a 64 MiB `bytearray` but
+      allowed a 64 MiB read-only shared map of a `/dev/shm` file (`work/rlimit_kinds_53.py`). So it
+      could not cap what a reader maps; `RLIMIT_AS` refused both.
+    - A cgroup's `memory.max`. Past it the kernel's OOM killer kills a process, so a task would end
+      as a dead worker, not as a reported failure. It also needs a delegated cgroup.
+    - Checking memory from Python, for example with `tracemalloc`. The kernel would not enforce it,
+      and allocations in C bypass it.
+    - Setting only the soft limit, which a task could raise back to the hard limit.
+
+    Verified: 26 tests pass. The new worker test caps a worker 64 MiB above this process's size and
+    sends three tasks. A 128 MiB task fails with `MemoryError`; 1,000-byte tasks before and after it
+    succeed; the coordinator's own limit is unchanged. All seven seeded bugs are caught:
+    - the cap never set;
+    - only the soft limit set;
+    - `RLIMIT_DATA` used instead;
+    - the coordinator capped;
+    - the cap doubled;
+    - `Pool` dropping the cap;
+    - only the first worker capped.
 
 ## Benchmarks
 

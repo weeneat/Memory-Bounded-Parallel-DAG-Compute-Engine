@@ -12,12 +12,15 @@ class TaskFailed(Exception):
 
 
 class Pool:
-    """n forked workers that run one handler on each task they are given."""
+    """n forked workers that run one handler on each task they are given.
 
-    def __init__(self, handler, n):
+    cap, if given, limits each worker's address space to that many bytes (see start_worker).
+    """
+
+    def __init__(self, handler, n, cap=None):
         self.workers = {}  # each worker's socket -> (pid, Receiver)
         for _ in range(n):
-            pid, sock = start_worker(handler, list(self.workers))
+            pid, sock = start_worker(handler, list(self.workers), cap)
             self.workers[sock] = pid, Receiver(sock)
 
     def close(self):

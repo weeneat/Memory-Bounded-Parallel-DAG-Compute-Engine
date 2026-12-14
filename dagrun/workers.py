@@ -1,18 +1,21 @@
 """Forked worker processes that run tasks the coordinator sends over socket pairs."""
 
 import os
+import resource
 import socket
 import traceback
 
 from dagrun.ipc import Receiver, send
 
 
-def start_worker(handler, inherited=()):
+def start_worker(handler, inherited=(), cap=None):
     """Fork a worker that answers each (task_id, task) message with handler(task).
 
     Returns the worker's pid and the coordinator's end of their socket pair. inherited lists the
     sockets of earlier workers: the child closes its copies, so that closing one in the coordinator
-    is enough for that worker to see end of file and exit.
+    is enough for that worker to see end of file and exit. cap, if given, limits the worker's address
+    space to that many bytes, counting what it inherits from the coordinator: a task that allocates
+    past it gets a MemoryError, which serve() reports like any other failure.
     """
     ours, theirs = socket.socketpair()
     pid = os.fork()
@@ -21,6 +24,8 @@ def start_worker(handler, inherited=()):
         try:
             for sock in (ours, *inherited):
                 sock.close()
+            if cap is not None:  # the hard limit too, so that no task can raise it again
+                resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
             serve(theirs, handler)
             status = 0
         finally:

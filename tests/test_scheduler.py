@@ -1,4 +1,5 @@
 import os
+import resource
 import signal
 import unittest
 
@@ -15,8 +16,8 @@ class PoolTest(unittest.TestCase):
     def too_slow(self, signum, frame):
         raise TimeoutError("the test took over 10 s")
 
-    def pool(self, handler, n):
-        pool = Pool(handler, n)
+    def pool(self, handler, n, cap=None):
+        pool = Pool(handler, n, cap)
         self.addCleanup(pool.close)  # reaps the workers even when the test fails
         return pool
 
@@ -53,3 +54,9 @@ class PoolTest(unittest.TestCase):
     def test_a_dead_worker_raises_instead_of_hanging(self):
         pool = self.pool(lambda task: os._exit(1) if task == 2 else task, 2)
         self.assertRaises(EOFError, pool.map, range(5))
+
+    def test_every_worker_runs_under_the_pools_memory_cap(self):
+        pool = self.pool(lambda task: (os.getpid(), resource.getrlimit(resource.RLIMIT_AS)), 3, cap=2**40)
+        results = pool.map(range(6))  # 1 TiB: a cap no task here comes near
+        self.assertEqual({pid for pid, _ in results}, {pid for pid, _ in pool.workers.values()})
+        self.assertEqual({limits for _, limits in results}, {(2**40, 2**40)})
