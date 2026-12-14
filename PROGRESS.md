@@ -24,7 +24,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
-| Vertical slice | In progress | Newline-aligned input splits (commit 3); line reading within 1–12% of the CPython floor (commit 6); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13). |
+| Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
 | Zero-copy and caps | Planned | — |
 | Spill and external sort | Planned | — |
 | DAG and stages | Planned | — |
@@ -216,6 +216,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     two-worker round step by step, CPU pinning to separate physical cores, the coordinator's CPU per
     task and the C parent's 2.65 µs ideal, and the spin ideal from per-core clock speeds. Every code
     commit so far now has a walkthrough.
+32. **Count words in parallel.** In `dagrun/wordcount.py`, `count_range` counts one range's words a block
+    at a time with `Counter.update(block.split())`. `word_count(path, workers)` maps the ranges of
+    `split_ranges` over a `Pool`, merges the counts and closes the pool even on failure. Decision:
+    a word is a run of bytes between ASCII whitespace, kept as bytes, and each task carries only
+    `(path, start, end)`. Rejected: decoding to `str`, which adds a copy and makes Unicode whitespace
+    split words; splitting per line, which runs Python once per line; and sending every word back
+    for the coordinator to count, which ships the whole file through sockets. Verified: 18 tests
+    pass. The milestone test checks 1–4 workers against one `Counter` over a 736,000-byte file
+    whose two-worker cut falls inside a 16,000-byte word and that has no final newline. All five
+    seeded bugs are caught: even byte cuts, splitting only on spaces, keeping the last count,
+    reading one byte past a range, and counting a word once per block.
 
 ## Benchmarks
 
