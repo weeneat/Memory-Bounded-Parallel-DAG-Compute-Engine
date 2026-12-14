@@ -1661,6 +1661,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        repeat(",")))`, gains 0.8 ms more and is harder to read.
      - **Verified:** 82 tests pass, and both seeded bugs are caught: calling `Row` with a list, and making
        plain tuples. Speed is checked by the next perf record.
+167. **Measure looking `_make` up once (record 044).** Record 043's probes ran on the old and new code in
+     turn, twice each.
+     - **The parse lost 15.16 and 14.78 ms,** 42–44 ns a row, as record 043 predicted.
+     - **The fused first stage fell from 199.89–201.49 ms to 183.34–185.84 ms.** That is 38.3–38.8× the
+       estimated ideal and 1.73–1.75× the practical.
+     - **What is left is making `Row`s and calling the user's functions.**
 
 ## Benchmarks
 
@@ -1729,3 +1735,4 @@ quiet-host values are the rows marked "quiet".
 | `1b020c9` | `describe` of the reference job's 3 stages, CPU 3 | 3.22 µs [3.18–3.31] | 0.20 µs (est.) | 1.71 µs, a hand-written formatter | [041](perf/041-describe.md) |
 | `1b83275` | `stages` of a 20,001-node chain, against `67f1483`, alternating, CPU 3 | 37,862–37,914 µs (was 70,513–71,003) | 200 µs (est.) | 8,210–8,280 µs, a hand-written cutter | [042](perf/042-linear-walk.md) |
 | `14827e2` | The reference job's stage 1 fused, 16 MiB slice, 348,218 rows, CPU 3 | 198.20 ms [197.79–200.54]; 0 collections; peak 48.2 MiB | 4.79 ms (est.) | 105.28 ms, one comprehension without `Row`s | [043](perf/043-fuse.md) |
+| `ef5fda1` | The reference job's stage 1 fused, 16 MiB slice, against `14827e2`, alternating, CPU 3 | 183.34–185.84 ms (was 199.89–201.49) | 4.79 ms (est.) | 105.71–105.91 ms, one comprehension without `Row`s | [044](perf/044-make-once.md) |
