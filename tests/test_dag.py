@@ -5,7 +5,7 @@ import os
 import tempfile
 import unittest
 
-from dagrun.dag import SUM, Dataset, Node, describe, order, stages
+from dagrun.dag import SUM, Dataset, Node, describe, fuse, order, run_local, stages
 
 
 class OrderTest(unittest.TestCase):
@@ -106,6 +106,21 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(sorted(counts.values()), [1, 1, 2, 3, 6, 7])
         self.assertEqual(len(joined), sum(n * n for n in counts.values()))
         self.assertTrue(all((k, (v, v)) in joined for k, v in pairs.collect()))
+
+    def test_a_fused_stage_gives_what_run_local_gives_reading_one_record_at_a_time(self):
+        rows = Dataset.read_csv(self.path, self.columns)
+        errors = rows.filter(lambda r: r.status.startswith("5")).map(lambda r: (r.path, int(r.ms)))
+        grouped = errors.group_by_key()  # a left fold by subtraction, so the values' order shows
+        totals = grouped.reduce(operator.sub).map(lambda kv: (kv[0], -kv[1])).filter(lambda kv: kv[1] > 99)
+        first, second = stages(totals.node)
+        with open(self.path, encoding="utf-8", newline="") as f:
+            lines = f.read().split("\n")
+        self.assertEqual(list(fuse(first)(lines)), run_local(errors.node))
+        self.assertEqual(list(fuse(second)(run_local(grouped.node))), run_local(totals.node))
+        read = []
+        out = fuse(first)(read.append(line) or line for line in lines)  # notes each line as it is read
+        self.assertEqual(next(out), run_local(errors.node)[0])
+        self.assertEqual(read, lines[:3])  # rows 0 and 1 are not errors, so row 2 gives the first record
 
     def test_write_puts_the_reference_job_s_counts_in_a_file_one_line_each(self):
         out = os.path.join(os.path.dirname(self.path), "errors_by_path.csv")

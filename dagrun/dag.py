@@ -136,6 +136,25 @@ def describe(plan):
     return "\n".join(lines)
 
 
+STEP = {"map": map, "filter": filter,  # each narrow operator as a lazy iterator: map(fn, records) and so on
+        "reduce": lambda fn, records: ((key, functools.reduce(fn, values)) for key, values in records)}
+
+
+def fuse(stage):
+    """Return one function from the stage's input to its output, both iterables of records: lines of the
+    file for a read_csv stage, else its wide node's output. Each record goes through every narrow node
+    before the next is read, so the stage is one pass that holds one record at a time."""
+    head, narrow = stage.nodes[0], stage.nodes[1:]
+
+    def run(records):
+        if head.op == "read_csv":  # empty lines are skipped, as a map task skips them
+            records = (head.args["row"]._make(line.split(",")) for line in records if line)
+        for node in narrow:
+            records = STEP[node.op](node.args["fn"], records)
+        return records
+    return run
+
+
 def read_local(node):  # empty lines are skipped, as a map task skips them
     with open(node.args["path"], encoding="utf-8", newline="") as f:
         return [node.args["row"](*line.split(",")) for line in f.read().split("\n") if line]

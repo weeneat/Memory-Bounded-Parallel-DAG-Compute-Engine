@@ -1624,6 +1624,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - a CPython list's pointer array, `memmove` on insert, and amortized `append` from its spare room;
      - in-place `reverse`;
      - why the speed is checked by a perf record rather than a test.
+163. **Fuse a stage's narrow operators.** `fuse(stage)` returns one function from a stage's input to its
+     output. For a `read_csv` stage the input is the file's lines; for any other stage it is its wide
+     node's output. The function chains the builtin `map` and `filter` and a generator for `reduce`, so
+     each record passes through every narrow node before the next is read.
+     - **Decision: lazy iterators.** Per-operator lists, as `run_local` builds, would hold a whole
+       partition between operators. A generated function compiled from the plan was rejected: it saves
+       little over C iterators and is harder to read.
+     - **Verified:** 82 tests pass. A new test checks both stages of a fold-by-subtraction job against
+       `run_local`, and that the first record comes out after reading 3 lines. All 7 seeded bugs are
+       caught.
 
 ## Benchmarks
 

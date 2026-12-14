@@ -174,3 +174,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 159 | `4db50dd` | Explain printing a plan | PROGRESS entry 159 |
 | 160 | `1b83275` | Walk a narrow chain in linear time | [059](059-linear-walk.md) |
 | 161 | `05f2ab3` | Measure the linear walk | PROGRESS entry 161 |
+| 162 | `b5c5f81` | Explain the linear walk | PROGRESS entry 162 |
