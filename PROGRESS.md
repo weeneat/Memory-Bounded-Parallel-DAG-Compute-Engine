@@ -683,6 +683,25 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     It covers the main block's transposes and interleaving, the benchmark's result (the queue wins
     3.4–3.5× on wall time at 100 MiB) and the six seeded bugs.
+70. **Record the transfer benchmark.** `perf/015-transfer.md` measures milestone 2's comparison. Four
+    runs; the two after a spinning `ssh-add` had heated the package ran 12–19% slower.
+    - At 97.9 MiB the queue beats descriptors 3.4–3.6× on wall time (0.230–0.233 against
+      0.785–0.821 s) and 2.4–2.5× on CPU; at 489.6 MiB, 2.0–2.1× and 2.4–2.5×.
+    - Ideal from perf/000's C rows: 76.2 and 281.0 ms by descriptor, an estimated 45.6 and 228 ms
+      as a stream. Practical, from prototypes in the same harness: 0.174 and 0.679 s through
+      `/dev/shm`, 0.100 and 0.504 s through a socket.
+    - Cause: about 190 ns a row of Python on each side, in `BlockWriter.write` and `read_block`. The
+      kernel's share is about 18 ns a row.
+
+    Decision: write each block as one list in marshal's format 2 (37.3 + 17.0 ns a row in C, and an
+    exact size), take a whole list of records per `write` call, cut by summing lengths in C (20.0 ns
+    a row), keep mapping, and cut the queue's lists the same way. Rejected:
+    - pickle (59.8 ns to encode, sizes only bounded) and marshal's default format, which both track
+      references;
+    - a lengths-first layout (93.2 + 84.2 ns);
+    - running totals for the cuts (42.4–57.9 ns, and about 87 MB in a list);
+    - `pread`, which saves 15–19% of the consumer's CPU but not the brief's zero-copy mapping: the
+      user's call.
 
 ## Benchmarks
 
@@ -716,3 +735,5 @@ quiet-host values are the rows marked "quiet".
 | `45d8f24` | Delete one coordinator's 1,000 segments of 64 KiB, CPU 3 | 7.00–7.01 ms | 5.95–6.20 ms | 6.31–6.42 ms | [013](perf/013-segment-sweep.md) |
 | `45d8f24` | Startup sweep of `/dev/shm` holding 1,000 segments of a running coordinator, CPU 3 | 0.357–0.360 ms | about 0.08 ms (est.) | 0.357–0.360 ms (ours) | [013](perf/013-segment-sweep.md) |
 | `8411049` | `SIGTERM` to a coordinator holding 1,000 segments of 64 KiB, until it is reaped and they are gone, CPU 3 | 7.38–7.48 ms | about 6.2 ms (est.) | 6.83–6.84 ms | [014](perf/014-owned-cleanup.md) |
+| `4526ece` | Move 97.9 MiB of log rows (2,176,388) from a forked producer, CPUs 2 and 3: by descriptor; by `multiprocessing.Queue` | 0.785–0.821 s, CPU 0.79–0.82 s; 0.230–0.233 s, CPU 0.33 s | 76.2 ms; 45.6 ms (est.) | 0.174 s; 0.100 s | [015](perf/015-transfer.md) |
+| `4526ece` | The same five times, 489.6 MiB | 2.494–2.578 s, CPU 4.11–4.29 s; 1.228–1.243 s, CPU 1.72–1.74 s | 281.0 ms; 228 ms (est.) | 0.679 s; 0.504 s | [015](perf/015-transfer.md) |
