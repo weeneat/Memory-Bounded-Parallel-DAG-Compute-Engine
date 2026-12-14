@@ -84,3 +84,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 69 | `eddb103` | Explain the descriptor method | PROGRESS entry 69 |
 | 70 | `b7917bd` | Record the transfer benchmark | PROGRESS entry 70 |
 | 71 | `ebd4160` | Retire the old block format's baselines | [028](028-retired-baselines.md) |
+| 72 | `0c8d97b` | Explain the retired baselines | PROGRESS entry 72 |

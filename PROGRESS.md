@@ -720,6 +720,24 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     (168 ns a row): the old format's numbers just before it changes. It covers what the removed
     functions measured, why the helpers stay generic, the `fn=fn` idiom, the tests' recording reader
     and the four seeded bugs.
+73. **Pack each block as one marshalled list.** `dagrun/shm.py` now writes each block as one
+    `marshal.dumps(records, 2)` and reads it with one `marshal.loads` of the mapped window.
+    - Format 2 puts a type byte and a 4-byte count before the list, and a type byte and a 4-byte
+      length before each record: exactly 5 bytes more per record than its bytes.
+    - `write(record)` keeps its interface: it gathers records in a list and adds up their size, and
+      `flush` checks that the encoded block has exactly that size. A record whose encoding is not 5
+      bytes plus its `len()`, such as a non-ASCII `str`, raises `TypeError`.
+
+    Decision: switch the format but keep the per-record `write`, so that this commit measures the
+    reader's gain alone (perf record 015's decision 1). Rejected:
+    - switching the format and `write` together, which would push the commit past 50 lines;
+    - pickle and marshal's default format, which track references (record 015).
+
+    Verified: 39 tests pass, including one for the refused `str`. The packing test's sizes are
+    recomputed for 5-byte prefixes, and its parser checks every type byte. All eight seeded bugs are
+    caught, among them format 5 and a block cut one byte early. One seeded bug left a segment that the
+    tool removed: when the consumer fails, `transfer()` returns without stopping its producer, which
+    can create a segment after `owned()` has cleaned up. A later commit reaps the producer.
 
 ## Benchmarks
 
