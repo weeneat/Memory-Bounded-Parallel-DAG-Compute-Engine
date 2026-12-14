@@ -443,6 +443,20 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - the cap doubled;
     - `Pool` dropping the cap;
     - only the first worker capped.
+54. **Record the perf of the worker cap.** On the default, uncapped path a worker's life takes 813–814
+    µs: 1.39–1.41× `life_raw` and 4.26× the ideal of a C fork plus a C round trip, 190.9 µs (an
+    estimate). Record 007 measured 826–831 µs. Diagnosis:
+    - **A capped life takes 9.9 µs more (1.2%),** slower in 12 of 15 interleaved rounds. The
+      `prlimit64` call costs only 0.19 µs; the time goes on five more copy-on-write faults per
+      child.
+    - **A task past the cap costs 181.23 µs a round trip,** the same as one raising
+      `ZeroDivisionError`. Of that, 146 µs is `traceback.format_exc()`, which parses each frame's
+      source line with `ast` to draw its markers.
+    - **The refused allocation is three refused system calls,** `mmap`, `brk` and `mmap`, and touches
+      no page.
+
+    Decision: keep the cap and the failure reports as they are, and fork workers before the
+    coordinator grows. Perf: [012](perf/012-worker-cap.md).
 
 ## Benchmarks
 
@@ -471,3 +485,5 @@ quiet-host values are the rows marked "quiet".
 | `7abdb39` | Pack 2,176,388 log rows, 100 MiB, into `/dev/shm` blocks on one core | 520.2–520.9 ms, 239 ns a row | 51.2 ms | 337.5–338.4 ms | [009](perf/009-block-writer.md) |
 | `a038f44` | The same, with `write()`'s lookups bound once | 381.0–382.8 ms, 175 ns a row; 1.40× `7abdb39` in the same process | 50.5 ms | 339.5–339.9 ms | [010](perf/010-faster-block-write.md) |
 | `0f3739a` | Read those 1,701 blocks back, dropping each block's rows, on one core | 360.9–361.5 ms, 166 ns a row | 18.9 ms | 330.0–330.7 ms | [011](perf/011-block-reader.md) |
+| `f8256be` | A worker's life (fork, one task, exit, reap) on CPU 2, uncapped; capped in the same process | 813–814 µs; capped +9.9 µs (1.2%) | 190.9 µs (est.) | 576–587 µs | [012](perf/012-worker-cap.md) |
+| `f8256be` | Round trip of a task past its worker's 283 MiB cap, CPUs 2 and 4 | 181.2 µs, as for any failed task | 4–5 µs (est.) | 7.64 µs | [012](perf/012-worker-cap.md) |
