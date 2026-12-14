@@ -787,6 +787,23 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Stepping looks up 3.5 records a block and costs 0.8–2.3 ms. The slice made for each block costs
     15.6–17.3 ms: it adds to and subtracts from each row's reference count.
+78. **Explain the cuts.** `explanations/030-cuts.md` traces `cuts` through 13 records, with every
+    single lookup printed. The trace takes it down every path:
+    - a first block grown from one record;
+    - a guess that stands;
+    - a guess shrunk;
+    - a record longer than a block;
+    - the end of the list.
+
+    It covers:
+    - generators;
+    - `and` short-circuiting the index;
+    - why `start, count = end, end - start` uses the old `start`, shown in the bytecode;
+    - why full slices make the fewest blocks.
+
+    It also measures where guessing loses (`work/cuts_worst_b3f5872.py`). With blocks alternating
+    between 2 and about 13,000 records, `cuts` looks up 2.5 records per record and takes 135 ns a
+    record. That is 2.2× slower than a loop over every row, where log rows run 3.0–3.1× faster.
 
 ## Benchmarks
 

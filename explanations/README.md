@@ -88,3 +88,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 73 | `594c24b` | Pack each block as one marshalled list | [029](029-marshal-blocks.md) |
 | 74 | `c984609` | Record the marshalled blocks | PROGRESS entry 74 |
 | 75 | `82db61c` | Explain the marshalled blocks | PROGRESS entry 75 |
+| 76 | `b3f5872` | Cut a list of records into blocks | [030](030-cuts.md) |
+| 77 | `1fa61b4` | Record the cuts | PROGRESS entry 77 |
