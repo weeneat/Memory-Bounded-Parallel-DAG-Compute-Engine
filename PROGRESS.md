@@ -212,6 +212,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     `Pool(..., 2).map([3, 4, 5])`: `epoll_ctl` per worker, 22-byte task frames, one `epoll_wait`
     returning both replies, results by task id and `close()`'s parallel shutdown. It also covers
     the watchdog timer and the eight seeded bugs, recovered from the session's transcript.
+31. **Explain the pool benchmarks.** `explanations/010-pool-benchmarks.md` walks through commit 18: the
+    two-worker round step by step, CPU pinning to separate physical cores, the coordinator's CPU per
+    task and the C parent's 2.65 µs ideal, and the spin ideal from per-core clock speeds. Every code
+    commit so far now has a walkthrough.
 
 ## Benchmarks
 
