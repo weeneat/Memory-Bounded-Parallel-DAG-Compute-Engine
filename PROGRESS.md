@@ -1072,6 +1072,20 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Verified: 51 tests pass. Merging three runs of 101,000 records peaks at 1.31 MB traced, under the
     test's 2 MiB bound. All six seeded bugs are caught, among them a merge that sorts everything at once.
+99. **Record the merge's speed.** `perf/023-merge.md` runs four reduce tasks over the 20 runs of record
+    022. Each merges five runs and writes its part, and together they write the 104,857,557 sorted
+    bytes.
+    - `merge_runs` and `write_lines` take 732.1–741.9 ms.
+    - That is 1.71× a block-wise merge in CPython, at 427.5–432.7 ms. In each round it cuts every held
+      block at the smallest last record with `bisect_right` and merges the pieces with one `list.sort`.
+    - It is 1.77–1.79× the ideal of 414.4–414.6 ms (an estimate built on zlib's measured time and a
+      C merge).
+    - `heapq.merge` itself is 52–53% of the time, 178–179 ns a row.
+
+    Decision: keep `heapq.merge`, which the brief names. Replacing it with the block-wise merge is left
+    to the user.
+
+    Résumé: unchanged.
 
 ## Benchmarks
 
@@ -1118,3 +1132,4 @@ quiet-host values are the rows marked "quiet".
 | `7fc65ac` | Write the 2,176,388 log rows, sorted, as a zlib run, then read it back, CPU 3 | 665.4–669.9 ms and 261.9–263.7 ms; 20,079,194 bytes, 5.1× smaller | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [020](perf/020-runs.md) |
 | `85c2fda` | The same with the end marker; `7fc65ac` alongside | 655.1–670.7 ms and 262.2 ms; 0.993–1.006× and 1.000–1.002× `7fc65ac` | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [021](perf/021-end-marker.md) |
 | `d0982fb` | Spill the 2,176,388 log rows, as 801 block lists, under a 64 MiB budget into four range partitions, CPU 3 | 1,585.1–1,586.8 ms; 20 runs, 22,492,121 bytes | 1,140.4–1,141.5 ms (est.) | 1,572.7–1,576.6 ms | [022](perf/022-spill-buffer.md) |
+| `17ce72a` | Merge record 022's 20 runs as four reduce tasks and write the 104,857,557 sorted bytes, CPU 3 | 732.1–741.9 ms | 414.4–414.6 ms (est.) | 427.5–432.7 ms, block-wise | [023](perf/023-merge.md) |
