@@ -1485,6 +1485,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      A first draft credited `Row._make` with 128 ns a row and the collector with 15% of reading. Both mixed
      two differences: the variants also inlined the user's functions, and runs started from different
      collector states. The record was redone with `gc.collect()` before each run and `gc.callbacks`.
+143. **Explain building pipelines lazily.** `explanations/053-dataset.md` traces six rows through
+     `read_csv`, `filter`, `map` and `sort_by`. It shows that nothing runs before `collect`, then each
+     operator's output in `order`. It covers:
+     - `classmethod`, the generated `namedtuple` class and `**args`;
+     - dispatch through `LOCAL`, and `*` unpacking of the parents' outputs;
+     - the six system calls behind `f.read()`;
+     - why `run_local` is only an oracle: 160 MiB of memory for a 16 MiB file.
 
 ## Benchmarks
 

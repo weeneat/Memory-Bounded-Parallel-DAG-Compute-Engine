@@ -153,3 +153,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 138 | `4ba1003` | Order a plan's operators and reject cycles | [052](052-plan-order.md) |
 | 139 | `afe47d3` | Measure ordering a plan | PROGRESS entry 139 |
 | 140 | `5fea12d` | Explain ordering a plan | PROGRESS entry 140 |
+| 141 | `6cb42ce` | Build pipelines lazily with Dataset | [053](053-dataset.md) |
+| 142 | `59a6c34` | Measure the reference run | PROGRESS entry 142 |
