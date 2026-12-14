@@ -1261,6 +1261,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      cost 75–78 bytes an entry at the spill, against 28–36 for one partition at a time.
 
      Verified: 59 tests pass and all 11 seeded bugs are caught. The memory charge comes next.
+117. **Explain the combiner's fold.** `explanations/044-combine-buffer.md` traces three pairs into two
+     runs. It covers:
+     - why folds must be associative and commutative;
+     - why `crc32` and not `hash()`, which gave 1, 2 and 1 in three interpreters;
+     - why only one partition's tuples exist at a time;
+     - why `bound` overestimates.
+
+     Record 029 waits for a quiet host: calibre's conversions held 3.5 GB.
 
 ## Benchmarks
 

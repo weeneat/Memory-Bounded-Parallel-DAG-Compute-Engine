@@ -128,3 +128,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 113 | `8efbe2e` | Let runs hold pairs as well as bytes | [043](043-pair-runs.md) |
 | 114 | `72ad2ba` | Record the cost of runs of pairs | PROGRESS entry 114 |
 | 115 | `5664a8f` | Explain runs of pairs | PROGRESS entry 115 |
+| 116 | `e812b46` | Fold partials by key on the map side | [044](044-combine-buffer.md) |
