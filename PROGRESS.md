@@ -846,6 +846,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     The README's benchmark list now describes `bench.shm` as it has been since commit 71, and adds
     `bench.transfer`.
+81. **Explain the whole-list writer.** `explanations/031-whole-lists.md` traces one call of 10,004 rows
+    and a second call of one row under `strace`.
+    - The first call makes four `pwrite64`s, one per block, at page-aligned offsets. Their first bytes
+      decode as marshal's list counts.
+    - The second call starts its own block, though the last one had room. That is the rule DESIGN.md's
+      reduce partitions need.
+    - `close` makes one `close(3)` and writes nothing.
+
+    It covers why a `TypeError` leaves earlier blocks written, `O_CLOEXEC` from PEP 446, and the one
+    seeded bug that survives, a short `pwrite`. It also adds the README row for commit 78, which
+    commit 79 left out.
 
 ## Benchmarks
 

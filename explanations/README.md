@@ -90,3 +90,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 75 | `82db61c` | Explain the marshalled blocks | PROGRESS entry 75 |
 | 76 | `b3f5872` | Cut a list of records into blocks | [030](030-cuts.md) |
 | 77 | `1fa61b4` | Record the cuts | PROGRESS entry 77 |
+| 78 | `814fc44` | Explain the cuts | PROGRESS entry 78 |
+| 79 | `9ac3414` | Write whole lists of records | [031](031-whole-lists.md) |
+| 80 | `9cd33fd` | Record the whole-list writer | PROGRESS entry 80 |
