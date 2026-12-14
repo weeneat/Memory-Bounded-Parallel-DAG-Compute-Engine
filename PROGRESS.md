@@ -317,6 +317,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     from commit 42 on the log's first three rows, one 152-byte `pwrite`, under `strace`. It covers
     `MAP_POPULATE`, `htonl`, rounding up with a mask (and why the mask must be 64 bits wide, checked
     in C), the kernel-only pass, and what the program does not handle.
+44. **Bind the block header's `pack` once.** `BlockWriter.write` now keeps `pending` in a local and
+    reloads it only after `flush()`; since `+=` extends the same `bytearray`, nothing is stored back.
+    It calls `PACK` and compares with `FIT`, module globals bound once from `HEADER`. Decision: act
+    on perf record 009. It traced 78.5 ns a row to generic lookups of `HEADER.pack` and
+    `HEADER.size`, since the compiler gives imported names no method-call form, and to storing
+    `self.pending` back twice a row. Rejected:
+    - a second `struct.Struct("!I")` in `shm.py`, which would call fast but duplicate the frame
+      format;
+    - a method that writes many records per call, deferred until the shuffle shows the writer
+      matters.
+
+    Verified: 22 tests pass. Five seeded bugs are caught, among them not reloading the local after
+    `flush()` and copying the buffer instead of aliasing it.
 
 ## Benchmarks
 

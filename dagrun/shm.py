@@ -12,6 +12,9 @@ from dagrun.ipc import HEADER
 
 BLOCK = 64 * 1024  # the most bytes in a block, unless one record is longer
 SHM = "/dev/shm"
+# Bound once, because the compiler gives an imported name such as HEADER no fast method call: inside
+# write(), HEADER.pack and HEADER.size would be looked up again for every record (perf record 009)
+PACK, FIT = HEADER.pack, BLOCK - HEADER.size  # a record fits if the block then holds at most FIT bytes
 
 
 class BlockWriter:
@@ -24,10 +27,12 @@ class BlockWriter:
 
     def write(self, record):
         """Append one record, after writing out the current block if the record would not fit in it."""
-        if len(self.pending) + HEADER.size + len(record) > BLOCK:
+        pending = self.pending  # += extends this same bytearray, so nothing needs storing back
+        if len(pending) + len(record) > FIT:
             self.flush()
-        self.pending += HEADER.pack(len(record))
-        self.pending += record
+            pending = self.pending  # flush() started a new one
+        pending += PACK(len(record))
+        pending += record
 
     def flush(self):
         """Write the pending records, if any, as one block, so that the next record starts a new block."""
