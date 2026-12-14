@@ -103,3 +103,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 88 | `2e4f3eb` | Explain the short-write test | PROGRESS entry 88 |
 | 89 | `7fc65ac` | Write and read sorted runs | [035](035-runs.md) |
 | 90 | `8e2b1f9` | Record the runs' speed | PROGRESS entry 90 |
+| 91 | `327dd71` | Explain the runs | PROGRESS entry 91 |

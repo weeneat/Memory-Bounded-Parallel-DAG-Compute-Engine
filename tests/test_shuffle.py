@@ -5,7 +5,7 @@ import unittest
 import zlib
 
 from dagrun.shm import BLOCK
-from dagrun.shuffle import read_run, write_run
+from dagrun.shuffle import LENGTH, read_run, write_run
 
 
 class RunTest(unittest.TestCase):
@@ -30,13 +30,19 @@ class RunTest(unittest.TestCase):
         self.assertLess(tracemalloc.get_traced_memory()[1], 1 << 20)
 
     def test_a_run_is_never_overwritten_and_no_records_make_an_empty_one(self):
-        self.assertEqual(write_run(self.path, []), 0)
+        self.assertEqual(write_run(self.path, []), LENGTH.size)  # the end marker alone
         with self.assertRaises(FileExistsError):
             write_run(self.path, [b"other"])
         self.assertEqual(list(read_run(self.path)), [])
 
-    def test_a_truncated_run_raises_rather_than_ending_early(self):
-        write_run(self.path, [b"%d" % i for i in range(10_000)])
-        os.truncate(self.path, os.path.getsize(self.path) - 1)
-        with self.assertRaises(zlib.error):
-            list(read_run(self.path))
+    def test_a_run_cut_anywhere_raises_rather_than_ending_early(self):
+        size = write_run(self.path, [b"%d" % i for i in range(10_000)])
+        with open(self.path, "rb") as f:
+            first = LENGTH.size + LENGTH.unpack(f.read(LENGTH.size))[0]  # where the second block starts
+        cases = {"in the end marker": (size - 1, EOFError), "at the end marker": (size - 4, EOFError),
+                "in the last block": (size - 5, zlib.error), "at the first block's end": (first, EOFError)}
+        for where, (length, error) in cases.items():
+            with self.subTest(where):
+                os.truncate(self.path, length)
+                with self.assertRaises(error):
+                    list(read_run(self.path))

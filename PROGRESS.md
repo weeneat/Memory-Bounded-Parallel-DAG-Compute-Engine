@@ -992,6 +992,23 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     It also shows a gap. A run cut exactly at a block boundary reads as a shorter, valid run. The next
     code commit closes it.
+92. **End each run with a zero length.**
+    - `write_run` writes `END`, a zero length, after the last block. No block compresses to nothing, so
+      a zero length cannot be a block.
+    - `read_run` stops at `END`, and raises `EOFError` if the file ends before it.
+    - Before, a run cut exactly at a block boundary read as a shorter run, without an error.
+
+    Decision: a marker, so that a run checks itself wherever it is read. Rejected:
+    - passing each run's size to the reader, which every caller would have to carry and check;
+    - a count of blocks in a header, which `write_run` would have to seek back and fill in.
+
+    Verified: 47 tests pass. The truncation test now cuts four ways:
+    - inside the marker;
+    - at the marker;
+    - inside the last block;
+    - at an inner block boundary.
+
+    All five seeded bugs are caught, among them a reader that checks only for a clean end.
 
 ## Benchmarks
 
