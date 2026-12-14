@@ -38,6 +38,8 @@ kept about six CPUs busy, and records 001–005 used limits measured under that 
 | AF_UNIX round trip, two cores | 3.88 µs [3.87–4.16]; the parent spends 2.66 µs [2.65–2.88] of CPU on each | `bench/unix_limits.c` (C, `gcc -O2`): 64 bytes each way between CPU 2 and CPU 4, 7 batches of 100,000 round trips |
 | AF_UNIX one-way transfer, two cores | 4.91 GB/s: 13.66 ms [13.51–15.56] for 64 MiB | the same program, 256 KiB per system call, 7 transfers with default buffers. Under load, 1 MiB and 4 MiB buffers and 64 MiB calls made no difference |
 | Fork, exit and reap, one core | 68 µs with nothing resident, 195 µs with 8 MiB, 320 µs with 16 MiB: 0.062 µs per resident 4 KiB page | `bench/fork_limits.c` (C, `gcc -O2`) under `taskset -c 2`: 7 × 1,000 forks of a child that calls `_exit(0)` at once. The child takes 11 faults (207.5 at 16 MiB, unexplained), the parent 2 |
+| Clock under sustained load | 1 busy core: 4.60 GHz, then 4.30 after about 35 s. 2 cores: 4.40, then 3.70–3.80 after about 15 s. 4 cores: 3.90–4.18, then 3.00–3.10 after 15–20 s | `work/sustained_clock.py`: pure-Python spins for 60 s after 30 s of rest, sampling `scaling_cur_freq`, the package temperature and the thermal throttle counters every 5 s. On 4 cores the clock falls while the package cools from 89 to 75 °C, with no throttle event: a power limit |
+| Word count in C, one core | 17.3 ns a word: 717.6 ms [704.8–720.5] for 256 MiB of Zipf text, 41,436,000 words, 43,327 distinct | `bench/wordcount.c` (`gcc -O2`) on CPU 3, 7 runs. Four copies at once, a quarter of the words each, take 297.0 ms [283.9–300.8] at 2.9 GHz |
 
 The memory rows came from this script, run from the repository root with `taskset -c 2` for the
 single-core lines (the forked children set their own CPUs):
@@ -99,6 +101,9 @@ for k in (1, 2, 4, 6, 12):   # k processes, each scanning a private 128 MiB copy
 - A fork costs about 68 µs plus 16 µs per resident MiB of the parent before the child writes
   anything. A Python child then copies each shared page it writes, about 170 pages even when it
   only exits. Fork workers early, while the coordinator is small.
+- CPU-bound work gains 3.6–3.8× from four cores in bursts shorter than about 15 s (record 006, at
+  4.27–4.30 GHz), but only about 2.4–2.8× when it runs longer, once the clock falls to 3.0 GHz.
+  Every scaling result must say how long it ran.
 - Each interpreter loop iteration costs 5–14 ns before doing any work, so per-record Python code
   dominates. Batching records into blocks is the main lever.
 

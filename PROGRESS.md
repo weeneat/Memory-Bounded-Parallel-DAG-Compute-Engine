@@ -17,7 +17,11 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   unmapping a 256 KiB buffer on every `recv()`.
 - Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
   pickle frames: four workers run CPU-bound tasks 3.6–3.8× faster than one process, within 0–4% of
-  free-running processes, and the tests catch 25 of 26 deliberately seeded bugs.
+  free-running processes, and the tests catch 30 of 31 deliberately seeded bugs.
+- Diagnosed a parallel word count's 1.85–1.96× four-core ceiling with clock sampling, contention
+  experiments and a C baseline: the laptop's clock falls from 4.6 to 3.0 GHz under sustained load, and
+  four 3.1 MB hash tables overflow the shared 12 MiB L3 (+38% cycles per word), while the engine's
+  own overhead stayed within ±1% of free-running processes.
 
 ## Milestones
 
@@ -243,6 +247,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     commit 34. It traces `make_text` to 1 MiB, whose three most common words occur in the ratio
     1 : ½ : ⅓, the top one at 8.7% against 1 ÷ H(50,000) = 8.8%. It explains `free_running` as the
     practical, and the late binding that the `fn=fn, n=n` defaults prevent, checked on CPython 3.14.
+36. **Record the perf of the word count.** 41,436,000 words, 256 MiB of Zipf text. One worker takes
+    4.86–4.96 s (117–120 ns a word), two take 2.98–3.06 s, and four take 2.43–2.45 s: 1.85–1.96×
+    one process, within ±1% of forks that only count. `bench/wordcount.c`, the new ideal, counts
+    the same words in 717.6 ms on one core and in 297.0 ms per quarter on four, so ours is
+    6.8–8.2× C. Diagnosis of the poor scaling:
+    - The clock: under sustained load it falls from 4.6 GHz on one busy core to 3.0 GHz on four,
+      a power limit, since the package cools and no throttle event is counted.
+    - The L3: four 3.1 MB `Counter`s overflow the shared 12 MiB L3, costing 38% more cycles per
+      word. A 1,000-word vocabulary and C show no such loss.
+
+    Decision: keep the design, because neither limit is in the engine. Every scaling result now
+    names its duration and clock. perf/000 gains rows for the sustained clock and the C word count.
+    Rejected: tuning the word count further, since about 97% of its time is CPython's per-word
+    cost inside C, in `split()` and the count.
+    Perf: [008](perf/008-word-count.md).
 
 ## Benchmarks
 
@@ -267,3 +286,4 @@ quiet-host values are the rows marked "quiet".
 | `2b9419b` | Round trip of a 68-byte task frame, quiet | 26.5–26.6 µs | 3.88 µs | 10.2 µs | [007](perf/007-quiet-host.md) |
 | `6946f85` | The same, quiet | 15.2–15.3 µs | 3.88 µs | 10.1–10.5 µs | [007](perf/007-quiet-host.md) |
 | `7f4a4c7` | A worker's life, quiet | 826–831 µs | 199 µs (est.) | 590–591 µs | [007](perf/007-quiet-host.md) |
+| `c7cb421` | Count 41.4 M words of Zipf text with 1 and 4 workers | 4.86–4.96 s and 2.43–2.45 s, 1.85–1.96× one process | 717.6 and 297.0 ms | 4.50–4.81 s and 2.41–2.48 s | [008](perf/008-word-count.md) |
