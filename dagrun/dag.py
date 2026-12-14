@@ -148,7 +148,8 @@ def fuse(stage):
 
     def run(records):
         if head.op == "read_csv":  # empty lines are skipped, as a map task skips them
-            records = (head.args["row"]._make(line.split(",")) for line in records if line)
+            make = head.args["row"]._make  # once, not per line: each lookup binds a new method (record 043)
+            records = (make(line.split(",")) for line in records if line)
         for node in narrow:
             records = STEP[node.op](node.args["fn"], records)
         return records

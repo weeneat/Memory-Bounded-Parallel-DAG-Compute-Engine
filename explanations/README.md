@@ -177,3 +177,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 162 | `b5c5f81` | Explain the linear walk | PROGRESS entry 162 |
 | 163 | `14827e2` | Fuse a stage's narrow operators | [060](060-fuse.md) |
 | 164 | `0ff489d` | Measure a fused stage | PROGRESS entry 164 |
+| 165 | `42bf02b` | Explain fusing | PROGRESS entry 165 |

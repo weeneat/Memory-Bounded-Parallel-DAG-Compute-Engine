@@ -1652,6 +1652,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - why the fused stage runs no collections.
 
      Résumé bullets are unchanged: fusion enters one when the parallel executor runs it end to end.
+166. **Look `_make` up once per partition.** A fused `read_csv` stage now binds `Row._make` before its
+     parse generator, instead of looking up `head.args["row"]._make` for every line.
+     - **Why:** each lookup ran four instructions, and the classmethod's `__get__` built a new bound method
+       that the specializing interpreter could not avoid (explanation 060). Record 043 measured the
+       saving at 43.8 ns a row.
+     - **Rejected:** wrapping `_make` in C iterators only, `map(make, map(str.split, filter(None, lines),
+       repeat(",")))`, gains 0.8 ms more and is harder to read.
+     - **Verified:** 82 tests pass, and both seeded bugs are caught: calling `Row` with a list, and making
+       plain tuples. Speed is checked by the next perf record.
 
 ## Benchmarks
 
