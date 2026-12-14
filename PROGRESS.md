@@ -239,6 +239,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     practical is the cost of the pool, the results and the merge. Rejected: pinning each worker,
     because `word_count` forks its own pool; printing ns per word, so the commit stays within 50
     lines (the record derives it). Verified: 19 tests pass, and a 1 MiB run matched one `Counter`.
+35. **Explain the word-count benchmark.** `explanations/012-word-count-benchmark.md` walks through
+    commit 34. It traces `make_text` to 1 MiB, whose three most common words occur in the ratio
+    1 : ½ : ⅓, the top one at 8.7% against 1 ÷ H(50,000) = 8.8%. It explains `free_running` as the
+    practical, and the late binding that the `fn=fn, n=n` defaults prevent, checked on CPython 3.14.
 
 ## Benchmarks
 

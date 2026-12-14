@@ -45,3 +45,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 30 | `91e8885` | Explain the pool | PROGRESS entry 30 |
 | 31 | `aa143ca` | Explain the pool benchmarks | PROGRESS entry 31 |
 | 32 | `c7cb421` | Count words in parallel | [011](011-word-count.md) |
+| 33 | `5128e48` | Explain the word count | PROGRESS entry 33 |
+| 34 | `27a97df` | Benchmark the word count on seeded Zipf text | [012](012-word-count-benchmark.md) |
