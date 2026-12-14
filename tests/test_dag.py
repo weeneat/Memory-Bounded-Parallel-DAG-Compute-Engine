@@ -156,6 +156,13 @@ class StagesTest(unittest.TestCase):
         self.assertEqual(describe(plan).splitlines()[3:], ["stage 4: sort_by, reads stage 3, hash shuffle",
                                                            "stage 5: join, reads stage 2 and stage 4"])
 
+    def test_a_long_chain_of_narrow_nodes_is_one_stage_in_running_order(self):
+        chain = [self.rows]
+        for _ in range(5_000):
+            chain.append(chain[-1].map(len))
+        (stage,) = stages(chain[-1].node)
+        self.assertEqual(stage.nodes, [d.node for d in chain])
+
     def test_a_self_join_reads_one_stage_twice_and_a_cycle_is_rejected(self):
         x = self.rows.map(lambda r: (r.path, int(r.ms)))
         first, join = stages(x.join(x).node)

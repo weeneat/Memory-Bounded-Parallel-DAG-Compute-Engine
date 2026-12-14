@@ -1609,6 +1609,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - identity-hashed stages as dict keys, and `" and ".join`;
      - a dict literal as a lookup table with `get`'s default;
      - `!r` and conditional expressions inside f-strings.
+160. **Walk a narrow chain in linear time.** `stages` now appends each parent as it walks back from a
+     tail, and reverses the list once. Before, it inserted each at the front, so a chain of n nodes moved
+     n²/2 pointers (record 040). A new test checks that a 5,000-node chain is one stage in running order.
+     Its speed is checked by the next perf record, since a timing test would be flaky. Verified: 81 tests
+     pass, and both seeded bugs are caught: no reverse, and reversing twice.
 
 ## Benchmarks
 

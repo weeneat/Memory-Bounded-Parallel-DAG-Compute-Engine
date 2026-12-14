@@ -112,8 +112,9 @@ def stages(sink):
     def stage_of(tail, shuffle):
         if (tail, shuffle) not in made:
             nodes = [tail]
-            while nodes[0].op not in WIDE and nodes[0].parents:  # a narrow node has one parent
-                nodes.insert(0, nodes[0].parents[0])
+            while nodes[-1].op not in WIDE and nodes[-1].parents:  # a narrow node has one parent
+                nodes.append(nodes[-1].parents[0])
+            nodes.reverse()  # walked back from the tail, so turned into running order once, not per node
             head = nodes[0]
             cut = "hash" if head.op in ("group_by_key", "join") else head  # how head's inputs are shuffled
             parents = [stage_of(parent, cut) for parent in head.parents] if head.op in WIDE else []
