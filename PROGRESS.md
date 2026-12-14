@@ -266,6 +266,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     from commit 36 on `b"to be or\nnot to be"`: FNV-1a hashes, slots 49,316, 117,056, 23,716 and
     40,778, linear probing, keys that point into the mapped file, and `MAP_POPULATE`. It also says why
     C needs 17.3 ns a word where Python needs 115.
+38. **Write records into `/dev/shm` blocks.** `dagrun/shm.py` adds `BlockWriter(name)`. It creates
+    `/dev/shm/<name>` with `O_EXCL` and packs records, each behind a 4-byte length, into blocks of
+    at most 64 KiB, unless one record is longer. Each block takes one `pwrite` at a multiple of
+    4,096 bytes, where `mmap` can map from, and `close()` returns the `(name, offset, length)`
+    descriptors. Decision: leave the gap after each block unwritten rather than writing zeros,
+    which saves a copy, and refuse an existing name, so one attempt never overwrites another's
+    output. Rejected: `multiprocessing.shared_memory`, which maps the whole segment and, when that
+    fails in a capped worker, deletes it for every process (DESIGN.md); and a segment per block,
+    which costs an open, a close and a name per 64 KiB. Verified: 21 tests pass and leave nothing in
+    `/dev/shm`; all nine seeded bugs are caught. One, a buffer never emptied, was caught only by
+    the 180 s timeout: each write rewrote the growing buffer, and the killed run left a 1.37 GB
+    segment behind, which is why the milestone needs a startup sweep.
 
 ## Benchmarks
 
