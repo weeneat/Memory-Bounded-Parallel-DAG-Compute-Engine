@@ -12,7 +12,7 @@ import zlib
 from dagrun.shm import BLOCK
 from dagrun.dag import group_local, join_local
 from dagrun.shuffle import (END, HELD, LENGTH, OVERHEAD, ShuffleBuffer, SpillBuffer, group_runs, join_groups,
-                            merge_runs, place, read_run, write_lines, write_run)
+                            merge_runs, place, range_of, read_run, write_lines, write_run)
 
 
 def block_sizes(path):  # each block's marshalled length, read from the run's own layout
@@ -230,3 +230,15 @@ class ReadRunsTest(unittest.TestCase):
         expected = join_local(None, left, right)  # within a key: left values in order, each with all rights
         key = operator.itemgetter(0)
         self.assertEqual(sorted(joined, key=key), sorted(expected, key=key))
+
+    def test_key_ranges_of_sampled_runs_concatenate_into_a_stable_sort(self):
+        records = [(f"/api/items/{i * 7 % 50}", i) for i in range(600)]
+        expected = sorted(records, key=lambda r: r[1] % 10)
+        (paths,), tasks = self.shuffle([(r[1] % 10 - 5, r) for r in records], 1, stride=16)  # keys -5 to 4
+        sample = sorted(key for b in tasks for key in b.sample)
+        bounds = [sample[len(sample) * p // 4] for p in range(1, 4)]
+        ranges = [list(range_of(paths, low, high)) for low, high in zip([None, *bounds], [*bounds, None])]
+        self.assertEqual([r for part in ranges for r in part], expected)
+        self.assertTrue(all(ranges), ranges)  # four non-empty ranges
+        below, above = range_of(paths, None, 0), range_of(paths, 0, None)  # 0 is a bound, not an open end
+        self.assertEqual(list(below) + list(above), expected)

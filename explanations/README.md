@@ -195,3 +195,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 180 | `2d975b7` | Explain the range sample | PROGRESS entry 180 |
 | 181 | `f13c352` | Group and join a hash shuffle's runs | [066](066-group-join.md) |
 | 182 | `3a40516` | Measure grouping and joining | PROGRESS entry 182 |
+| 183 | `9dd4fef` | Explain grouping and joining | PROGRESS entry 183 |

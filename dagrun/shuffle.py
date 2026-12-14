@@ -51,7 +51,6 @@ def read_run(path):
             yield from marshal.loads(zlib.decompress(f.read(length)))
 
 
-
 def merge_runs(paths):
     """Yield the records of the sorted runs at paths as one sorted stream, holding one block of each."""
     return heapq.merge(*map(read_run, paths))
@@ -170,3 +169,14 @@ def join_groups(left, right):
             group = next(right, None)
         if group is not None and group[0] == key:
             yield from ((key, (value, other)) for value in values for other in group[1])
+
+
+def range_of(paths, low, high):
+    """The values of the sorted runs at paths whose keys k have low <= k < high, in key order, as an
+    iterator; None leaves that end open. A run is read only up to its first block past high."""
+    pairs = merge_pairs(paths)
+    if low is not None:
+        pairs = itertools.dropwhile(lambda pair: pair[0] < low, pairs)
+    if high is not None:
+        pairs = itertools.takewhile(lambda pair: pair[0] < high, pairs)
+    return map(VALUE, pairs)

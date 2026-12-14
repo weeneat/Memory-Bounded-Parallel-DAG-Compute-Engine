@@ -1801,6 +1801,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - the merge-join's skip loop;
      - why both sides need the same partition count;
      - why not a hash join.
+184. **Read a key range of a range shuffle's runs.** `range_of(paths, low, high)` merges the runs and gives
+     the values whose keys lie in `[low, high)`; `None` leaves an end open. A sort task will get one range
+     between two bounds picked from the samples.
+     - **How:** `dropwhile` skips the keys below `low`, and `takewhile` stops at the first key not below
+       `high`.
+     - **Why:** the ranges in order then concatenate into a stable sort, ties included, since equal keys
+       never split.
+     - **Accepted cost:** every range reads each run from its start. Four ranges read about 2.5 times the
+       runs. Rejected for now: an index of each block's first key, which would let a reader seek to `low`.
+       Record 050 measures what it would save.
+     - **Also:** removed a third blank line before `merge_runs`.
+     - **Verified:** 90 tests pass, and all 7 seeded bugs are caught. Among them is a truth test for an
+       open end, which the split at key 0 catches.
 
 ## Benchmarks
 
