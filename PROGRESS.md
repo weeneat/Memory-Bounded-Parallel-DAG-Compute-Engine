@@ -485,6 +485,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - deleting the segment when the map fails;
     - returning no records instead of failing;
     - mapping from the segment's start, which makes even the small block fail.
+57. **Explain the capped reader test.** `explanations/022-capped-reader.md` traces commit 56's test
+    under `strace -ff`:
+    - the small block, 9 bytes at 32 MiB + 4 KiB, maps as one page under the cap;
+    - the 32 MiB block's `mmap` is refused with `ENOMEM` before anything is mapped;
+    - CPython closes its duplicate descriptor, and `read_block` closes its own, so nothing leaks;
+    - nothing unlinks the segment, which the coordinator then reads back whole.
+
+    It also shows why the big record comes first: with the small one first, a reader that mapped
+    from the segment's start survived the test.
 
 ## Benchmarks
 
