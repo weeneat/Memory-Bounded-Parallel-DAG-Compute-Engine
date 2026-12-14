@@ -1763,6 +1763,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        runs.
      - **Balance:** bounds at the sample's quarters split the pairs within 0.5% of even with 2 runs, and
        within 3.5% with 38. Each run's first sampled key is its smallest, which pulls the bounds low.
+180. **Explain the range sample.** `explanations/065-range-sample.md` traces the test's two runs with a
+     stride of 3, marking the sampled positions, and previews the bounds a driver would pick. It covers:
+     - why a stage samples its own output, unlike the external sort, which sampled its input;
+     - slices with a step, and why the sample comes after the sort;
+     - equal keys never splitting;
+     - reservoir sampling's 129 ns draw;
+     - the lean toward each run's smallest key.
 
 ## Benchmarks
 
