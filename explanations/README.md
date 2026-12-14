@@ -145,3 +145,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 130 | `0d54236` | Measure folding and spilling partials | PROGRESS entry 130 |
 | 131 | `dccd537` | Benchmark the aggregate job against awk, sort and uniq | [051](051-aggregate-benchmark.md) |
 | 132 | `9dbfe1b` | Explain the aggregate benchmark | PROGRESS entry 132 |
+| 133 | `7d9d539` | Measure the combiner's charge | PROGRESS entry 133 |

@@ -1399,6 +1399,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Decision: keep `self.held`. Rejected: locals for `held`, `limit` and `ENTRY`, which save about
      20 ns a new key, 1.5–2% of a key's cost with its spills.
+134. **Measure folding sorted runs (record 031).** `fold_runs` at `f293509` was measured on 8 runs of
+     2,000,000 pairs.
+     - **Keys in two runs each:** 1,028–1,033 ms. **300 keys with about 6,667 pairs each:** 779 ms.
+     - **`heapq.merge` is 41–60% of the time.**
+     - **Folding with a Python loop is 1.22× faster on groups of two,** since it skips a `map` object
+       and a `reduce` call per group, and equal on large groups.
+     - **One dict is 1.57–1.86× faster,** but its memory grows with the keys.
+
+     Decision: keep `reduce`. The aggregate job's reduces see few keys or large groups, where the two
+     cost the same. The loop is the change for a job that reduces many distinct keys.
 
 ## Benchmarks
 
@@ -1454,3 +1464,4 @@ quiet-host values are the rows marked "quiet".
 | `8efbe2e` | `write_run` of 1,000,000 sorted `(key, int)` pairs, and of record 020's 2,176,388 rows, CPU 3 | 185.2–186.0 ms, 3,517,062 bytes; rows 667.1–675.7 ms | 105.0–106.1 ms (est.); rows 502.2–506.1 ms (est.) | 183.4–184.3 ms, sizes first; rows 667.7–676.1 ms at `1cf9f59` | [028](perf/028-pair-runs.md) |
 | `e812b46` | `CombineBuffer.extend` over 2,176,388 log pairs of 300 keys; `spill` of 1,000,000 keys, CPU 3 | 239.4 ms [238.4–241.0]; spill 1,204.2 ms [1,195.7–1,219.0] | 37.7 ms (est.); spill 368.3 ms (est.) | 190.2 ms, `try`/`except`; spill 1,167.6 ms, one sort | [029](perf/029-combine-buffer.md) |
 | `24a2ede` | `CombineBuffer.extend` with the charge: 2,176,388 log pairs, and 1,000,000 new keys; peaks for 8–64 MiB budgets, CPU 3 | 237.7–248.1 ms; new keys 215.6–219.7 ms; peaks 79.1–81.7% of the budget | 37.7 ms (est.); ≥ 17.9 ms (est.) | 237.7–248.1 ms; 196.2–198.2 ms, locals | [030](perf/030-combine-charge.md) |
+| `f293509` | `fold_runs` over 8 runs of 2,000,000 pairs: each key in two runs; 300 keys, CPU 3 | 1,028.1–1,033.2 ms; 778.7 ms | ≤ 262.7 ms (est.); ≤ 254.6 ms (est.) | 849.0 ms, a Python loop; 778.7 ms, ours | [031](perf/031-fold-runs.md) |
