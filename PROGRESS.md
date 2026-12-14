@@ -364,6 +364,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     CPython's `mmap` checking the file's size with `fstat` and keeping a duplicate descriptor
     until the mapping closes; `trackfd=False` would skip the duplicate. It also checks the exact
     errors behind the design: read-only writes, offsets, windows past the end, `BufferError`.
+49. **Benchmark the block reader.** `bench/shm.py` now also writes the 2,176,388 rows into one
+    segment and reads all 1,701 blocks back, 7 times with `read_block` and 7 times with
+    `pread_block`, dropping each block's rows as a reducer that consumes them would. `pread_block`
+    reads a block with one `os.pread` into `bytes` and runs `read_block`'s loop on that. It was the
+    fastest of the variants tried (`work/shm_read_variants_0f3739a.py`), and a test checks that it
+    returns exactly what `read_block` returns. `block_writer` now returns the descriptors. Rejected
+    baselines:
+    - one mapping of the whole segment, which DESIGN.md rules out for capped workers, and which was
+      slower anyway;
+    - reading every row into one list, which mostly measures 46,000 page faults for 174 MB of new
+      objects.
+
+    Verified: 24 tests pass.
 
 ## Benchmarks
 
