@@ -42,11 +42,12 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   four 3.1 MB hash tables overflow the shared 12 MiB L3 (+38% cycles per word), while the engine's
   own overhead stayed within ±1% of free-running processes.
 - Built an external merge sort on the pool from range bounds sampled with `pread`, compressed sorted runs
-  spilled at a fixed memory budget, and `heapq` merges. Four workers capped at 128 MiB sort a 256 MiB,
-  5.58-million-line log in 2.41 s, byte-identical to GNU sort. That is 2.86× faster than the same tasks in
-  one process, 1.82× faster than an in-memory CPython sort that peaks at 1.2 GB, and within 1.24× of GNU
-  sort's 1.95 s, with no worker above 66 MiB. A startup check refuses any memory budget that cannot fit
-  under the cap; at the largest it allows, workers still peaked 19 MiB under the cap.
+  spilled at a fixed memory budget, and `heapq` merges. Four workers capped at 128 MiB sort a 2 GiB,
+  44.6-million-line log in 25.3 s, byte-identical to GNU sort, which took 22.7–26.5 s with a 256 MiB
+  buffer. No worker passed 67 MiB at 256 MiB or 2 GiB. At 256 MiB, the job is 2.86× faster than the same
+  tasks in one process and 1.82× faster than an in-memory CPython sort that peaks at 1.2 GB. A startup
+  check refuses any memory budget that cannot fit under the cap; at the largest it allows, workers still
+  peaked 19 MiB under the cap.
 
 ## Milestones
 
@@ -55,7 +56,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Project design | Done | DESIGN.md follows one log line from a lazy pipeline through a map task, a `/dev/shm` shuffle, an external merge and a worker crash, and defines a check for each milestone. |
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
 | Zero-copy and caps | Done | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61); against `multiprocessing.Queue`, the same wall time at 97.9 MiB and 1.51–1.56× faster at 489.6 MiB, with 1.5× less CPU at both (commit 84, record 019). |
-| Spill and external sort | Planned | — |
+| Spill and external sort | In progress | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). The combiner, and the check with and without it, remain. |
 | DAG and stages | Planned | — |
 | Lineage and speculation | Planned | — |
 | Measure and present | Planned | — |
@@ -1212,6 +1213,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      free memory, so the input would fall out of the page cache between runs.
 
      Verified: on a 64 MiB log, all three outputs matched GNU sort's.
+111. **Record milestone 3's sort check.** `perf/027-milestone-3-sort.md` sorts the 2 GiB log, 44,580,000
+     lines, with four workers capped at 128 MiB.
+     - **Time:** 25.26–25.42 s in `bench.sort`, against 22.72–26.46 s for GNU sort with a 256 MiB buffer.
+     - **Output:** byte-identical every time.
+     - **Memory and spills:** each worker peaks at 66.0–66.6 MiB, as at 256 MiB; 352 runs,
+       459,531,546 bytes.
+     - **Against the baselines:** 0.96–1.00× the same tasks on `multiprocessing`, and 2.5–2.9× the
+       ideal (est.).
+     - **What scales badly:** the reduce stage costs 1.6× more per row than at 256 MiB, merging 88 runs
+       instead of 12. The concatenation slows to 1.0 GB/s under writeback.
+
+     Two improvements that depart from DESIGN.md are left to the user. Milestone 3 stays open for the
+     combiner. Résumé: the sort bullet moves to 2 GiB.
 
 ## Benchmarks
 
@@ -1263,3 +1277,4 @@ quiet-host values are the rows marked "quiet".
 | `ef75910` | `sample_bounds`: 10,000 samples of the 256 MiB log, CPU 3 | 13.74–15.6 ms | 6.6 ms (est.) | 11.81–11.89 ms, by `mmap` | [024](perf/024-sort-tasks.md) |
 | `2485125` | `external_sort` of the 256 MiB log, 4 workers capped at 128 MiB, 64 MiB budget, CPUs 2–5 | 2,414.0 ms [2,376.0–2,451.4]; 48 runs, 57,764,424 bytes; workers ≤ 66 MiB RSS | 1,116.0–1,117.6 ms (est.) | 2,448.9 ms, `multiprocessing` | [025](perf/025-sort-job.md) |
 | `1cf9f59` | `vm_size()`, the budget check's cost, CPU 3 | 15.82 µs [15.65–16.46] | 2.5 µs (est.) | 2.82 µs, raw `statm` | [026](perf/026-budget-check.md) |
+| `f657291` | `bench.sort`: `external_sort` of the 2 GiB log, 4 workers capped at 128 MiB, CPUs 2–5 | 25.26–25.42 s (bench); 23.47–24.45 s (probe); 352 runs, 459,531,546 bytes; workers ≤ 66.9 MiB | 8.75–9.41 s (est.) | 24.39–24.48 s, `multiprocessing` | [027](perf/027-milestone-3-sort.md) |
