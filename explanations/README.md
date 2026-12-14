@@ -187,3 +187,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 172 | `4650f00` | Spill a stage's pairs by hash partition | [063](063-shuffle-buffer.md) |
 | 173 | `f57eedd` | Measure the shuffle buffer | PROGRESS entry 173 |
 | 174 | `a394a25` | Explain the shuffle buffer | PROGRESS entry 174 |
+| 175 | `486940a` | Charge a shuffle buffer's pairs in batches | [064](064-batch-charge.md) |
+| 176 | `2386a59` | Measure the batched charge | PROGRESS entry 176 |

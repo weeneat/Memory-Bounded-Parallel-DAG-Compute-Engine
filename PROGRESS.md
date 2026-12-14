@@ -1741,6 +1741,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **The rest is `getsizeof` itself,** 152.8 ns for a pair's two calls, since each looks up
        `__sizeof__`. A charge sampled at every 128th pair would cost 2.7 ns.
      - **Decision:** keep charging every pair, since the charge is what keeps a worker under its cap.
+177. **Explain the batched charge.** `explanations/064-batch-charge.md` traces one call with 2,500 pairs
+     through a limit of 1,000. The first batch overshoots with nothing held; the next two spill first. It
+     covers:
+     - `iter()` and why `islice` restarts on a list;
+     - the walrus loop, and `map` and `sum` doing the per-pair work in C;
+     - `list +=` as `extend`;
+     - the 38 bytecode instructions per pair that `dis` counts in the old loop.
 
 ## Benchmarks
 
