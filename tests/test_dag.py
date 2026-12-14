@@ -1,8 +1,10 @@
+import collections
+import operator
 import os
 import tempfile
 import unittest
 
-from dagrun.dag import Dataset, Node, order
+from dagrun.dag import SUM, Dataset, Node, order
 
 
 class OrderTest(unittest.TestCase):
@@ -47,8 +49,9 @@ class DatasetTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = os.path.join(tmp.name, "access.csv")
-        self.rows = [f"2026-12-07T10:00:{i % 60:02d}Z,GET,/api/items/{i * 7 % 5},{500 + i % 4},{i % 97}"
-                     for i in range(200)]
+        statuses = (200, 404, 500, 503)  # half are errors; paths' error counts are 2, 2, 4, 8, 16, 32 and 36
+        self.rows = [f"2026-12-07T10:00:{i % 60:02d}Z,GET,/api/items/{i.bit_length()},{statuses[i % 4]},"
+                     f"{i % 97}" for i in range(200)]
         with open(self.path, "w") as f:
             f.write("\n".join(self.rows) + "\n\n")  # an empty last line is skipped
         self.columns = ("ts", "method", "path", "status", "ms")
@@ -66,4 +69,21 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(errors.collect(), expected)
         self.assertEqual(len(calls), 200)
         first = Dataset.read_csv(self.path, self.columns).collect()[0]
-        self.assertEqual((first.path, first.status, first._fields), ("/api/items/0", "500", self.columns))
+        self.assertEqual((first.path, first.status, first._fields), ("/api/items/0", "200", self.columns))
+
+    def test_group_by_key_and_reduce_count_errors_per_path_as_the_reference_job_does(self):
+        job = (Dataset.read_csv(self.path, self.columns).filter(lambda r: r.status.startswith("5"))
+               .map(lambda r: (r.path, 1)).group_by_key().reduce(SUM).sort_by(lambda kv: (-kv[1], kv[0])))
+        fields = [row.split(",") for row in self.rows]
+        counts = collections.Counter(f[2] for f in fields if f[3].startswith("5"))
+        self.assertEqual(job.collect(), sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+        self.assertEqual(sorted(counts.values()), [2, 2, 4, 8, 16, 32, 36])
+
+    def test_a_group_keeps_its_values_in_order_and_reduce_folds_them_from_the_left(self):
+        pairs = Dataset.read_csv(self.path, self.columns).map(lambda r: (r.path, int(r.ms)))
+        groups = collections.defaultdict(list)
+        for row in self.rows:
+            groups[row.split(",")[2]].append(int(row.split(",")[4]))
+        self.assertEqual(sorted(pairs.group_by_key().collect()), sorted(groups.items()))
+        folded = [(path, ms[0] - sum(ms[1:])) for path, ms in groups.items()]  # (a - b) - c, not a - (b - c)
+        self.assertEqual(sorted(pairs.group_by_key().reduce(operator.sub).collect()), sorted(folded))

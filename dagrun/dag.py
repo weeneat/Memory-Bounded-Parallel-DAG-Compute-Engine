@@ -1,10 +1,13 @@
 """The plan of a job: operators as nodes of a graph, checked for cycles and ordered parents first."""
 
 import collections
+import functools
 import graphlib
 import itertools
+import operator
 
 _ids = itertools.count(1)
+SUM = operator.add  # associative and commutative, so a planner may also fold it map-side
 
 
 class Node:
@@ -57,6 +60,14 @@ class Dataset:
     def sort_by(self, fn):
         return self.then("sort_by", fn=fn)
 
+    def group_by_key(self):
+        """(key, value) records as one (key, [its values in the order they came]) record per key."""
+        return self.then("group_by_key")
+
+    def reduce(self, fn):
+        """Each (key, values) record as (key, its values folded by fn from the left)."""
+        return self.then("reduce", fn=fn)
+
     def collect(self):
         """Run the plan and return this Dataset's records as a list."""
         return run_local(self.node)
@@ -67,10 +78,19 @@ def read_local(node):  # empty lines are skipped, as a map task skips them
         return [node.args["row"](*line.split(",")) for line in f.read().split("\n") if line]
 
 
+def group_local(node, records):
+    groups = collections.defaultdict(list)
+    for key, value in records:
+        groups[key].append(value)
+    return list(groups.items())
+
+
 LOCAL = {"read_csv": read_local,  # each operator over all of its input at once
          "map": lambda node, records: [node.args["fn"](record) for record in records],
          "filter": lambda node, records: [record for record in records if node.args["fn"](record)],
-         "sort_by": lambda node, records: sorted(records, key=node.args["fn"])}
+         "sort_by": lambda node, records: sorted(records, key=node.args["fn"]),
+         "group_by_key": group_local,
+         "reduce": lambda node, records: [(k, functools.reduce(node.args["fn"], vs)) for k, vs in records]}
 
 
 def run_local(sink):

@@ -1492,6 +1492,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - dispatch through `LOCAL`, and `*` unpacking of the parents' outputs;
      - the six system calls behind `f.read()`;
      - why `run_local` is only an oracle: 160 MiB of memory for a 16 MiB file.
+144. **Group and reduce by key.** `Dataset.group_by_key()` gives one `(key, [values])` record per key,
+     with the values in the order they came. `reduce(fn)` folds each record's values from the left.
+     - **`SUM` is `operator.add`.** A planner can recognize it as associative and commutative and fold it
+       map-side, as DESIGN's reference job asks.
+     - **The test rows now mix statuses and give each path a different error count,** so the filter and
+       both parts of the sort key are exercised.
+
+     Rejected: a separate grouped class that alone offers `reduce`. The planner can match
+     `group_by_key` followed by `reduce` without it. Verified: 73 tests pass, and all 6 seeded bugs are
+     caught.
 
 ## Benchmarks
 
