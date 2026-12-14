@@ -702,6 +702,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - running totals for the cuts (42.4–57.9 ns, and about 87 MB in a list);
     - `pread`, which saves 15–19% of the consumer's CPU but not the brief's zero-copy mapping: the
       user's call.
+71. **Retire the old block format's baselines.** `bench/shm.py` drops `one_loop` and `pread_block`, the
+    fastest CPython found for records 009–011. They write and parse the format that the next commit
+    replaces. The benchmark now times `BlockWriter` and `read_block` alone, and practical baselines for
+    the new format come from probes, as in record 015. Two new tests check that:
+    - the timed writer's blocks read back as every record;
+    - `read_all` reads every block once, in order;
+    - `life` deletes its segment even when the write fails.
+
+    Decision: delete them before the format changes. Rejected:
+    - rewriting them for the new format in the same commit, which would push it past 50 lines;
+    - keeping them, which would make the suite fail once the format changes.
+
+    Verified: 38 tests pass, and all four seeded bugs are caught.
 
 ## Benchmarks
 

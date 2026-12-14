@@ -82,3 +82,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 67 | `98e942e` | Explain the queue method | PROGRESS entry 67 |
 | 68 | `4526ece` | Send rows by descriptor, and run the transfer benchmark | [027](027-descriptor-method.md) |
 | 69 | `eddb103` | Explain the descriptor method | PROGRESS entry 69 |
+| 70 | `b7917bd` | Record the transfer benchmark | PROGRESS entry 70 |

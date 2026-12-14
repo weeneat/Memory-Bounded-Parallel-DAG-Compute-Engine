@@ -1,8 +1,10 @@
 import os
 import unittest
 
-from bench.shm import PATH, block_writer, one_loop, pread_block
+from bench.shm import PATH, block_writer, life, read_all
 from dagrun.shm import BLOCK, read_block
+
+RECORDS = [b"%d" % i * (i % 50) for i in range(5_000)] + [b"x" * (BLOCK + 1), b"", b"end"]
 
 
 def remove_segment():
@@ -10,21 +12,20 @@ def remove_segment():
         os.unlink(PATH)
 
 
-class OneLoopTest(unittest.TestCase):
-    def test_the_practical_baseline_writes_the_same_segment_as_block_writer(self):
+class ShmBenchTest(unittest.TestCase):
+    def test_the_timed_writer_and_reader_return_every_record(self):
         self.addCleanup(remove_segment)
-        records = [b"%d" % i * (i % 50) for i in range(5_000)] + [b"x" * (BLOCK + 1), b"", b"end"]
-        segments = []
-        for fn in (block_writer, one_loop):
-            fn(records)
-            with open(PATH, "rb") as f:
-                segments.append(f.read())
-            os.unlink(PATH)
-        self.assertGreater(len(segments[0]), 4 * BLOCK)
-        self.assertEqual(segments[0], segments[1])
-
-    def test_the_practical_reader_returns_what_read_block_returns(self):
-        self.addCleanup(remove_segment)
-        blocks = block_writer([b"%d" % i * (i % 50) for i in range(5_000)] + [b"x" * (BLOCK + 1), b""])
+        blocks = block_writer(RECORDS)
         self.assertGreater(len(blocks), 4)
-        self.assertEqual([pread_block(block) for block in blocks], [read_block(block) for block in blocks])
+        self.assertEqual([r for block in blocks for r in read_block(block)], RECORDS)
+        seen = []
+        read_all(seen.append, blocks)
+        self.assertEqual(seen, blocks)  # every block, once, in order
+
+    def test_a_timed_write_deletes_its_segment_even_when_it_fails(self):
+        self.addCleanup(remove_segment)
+        life(block_writer, RECORDS)
+        self.assertFalse(os.path.exists(PATH))
+        with self.assertRaises(TypeError):
+            life(block_writer, RECORDS + [None])  # len(None) fails after the segment was created
+        self.assertFalse(os.path.exists(PATH))
