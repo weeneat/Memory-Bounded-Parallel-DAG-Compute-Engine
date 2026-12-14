@@ -1758,6 +1758,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Rejected: reservoir sampling with a seeded random generator.** It costs a random draw per pair,
        where slicing a sorted run costs nothing per pair.
      - **Verified:** 87 tests pass, and all 5 seeded bugs are caught.
+179. **Measure the range sample (record 048).** The workload is 348,218 `(ms, path)` pairs in one partition.
+     - **Cost:** a stride of 256 adds 0.37–0.66 ms to 193–230 ms, less than each case's spread between
+       runs.
+     - **Balance:** bounds at the sample's quarters split the pairs within 0.5% of even with 2 runs, and
+       within 3.5% with 38. Each run's first sampled key is its smallest, which pulls the bounds low.
 
 ## Benchmarks
 
@@ -1830,3 +1835,4 @@ quiet-host values are the rows marked "quiet".
 | `200ce94` | `place` of the reference job's 99,375 error paths into 4 partitions, CPU 3 | 14.542 ms [14.425–15.173], 146.3 ns a key | 0.79 ms (est.) | 10.764 ms, `crc32(k.encode()) % 4` inline | [045](perf/045-place.md) |
 | `4650f00` | `ShuffleBuffer` of the reference job's 99,375 map output pairs into 4 partitions, one spill, CPU 3 | 73.07 ms [72.17–77.94] | 10.3 ms (est.) | 41.62 ms, an inline partition, sort and `write_run` | [046](perf/046-shuffle-buffer.md) |
 | `486940a` | `ShuffleBuffer` of the reference job's 99,375 map output pairs, one spill, against `4650f00`, alternating, CPU 3 | 65.75–66.99 ms (was 74.01–74.81) | 10.3 ms (est.) | 44.30–45.26 ms, an inline partition, sort and `write_run` | [047](perf/047-batch-charge.md) |
+| `e2814eb` | `ShuffleBuffer` with stride 256 of 348,218 `(ms, path)` pairs in one partition, 64 MiB and 2 MiB budgets, CPU 3 | 230.18 and 193.79 ms, against 229.81 and 193.13 without a stride | 14 µs for the sample (est.) | The same slice; the split is within 0.5% and 3.5% of even | [048](perf/048-range-sample.md) |
