@@ -14,7 +14,11 @@
   spread and machine state. Derive an ideal time from this host's limits in `perf/000-host-ceilings.md`
   and a practical time from the cheapest CPython code that does the same work. Show each calculation,
   mark estimates as estimates and report how far the measured time is from both.
-- When the user says `explain`, start with a concrete input and trace the code to its output.
+- Explain every commit in detail. Each commit that changes code in `dagrun/`, `bench/` or `tests/`
+  gets a walkthrough, committed before the next code change; a commit that changes only documents
+  is explained by its PROGRESS entry. `explanations/README.md` maps every commit to its explanation.
+- A walkthrough, whether for a commit or for `explain`, starts with a concrete input and traces the
+  code to its output.
   Cover each new line, why it exists, the relevant Python and Linux concepts, and how to verify the result.
   Use earlier walkthroughs to connect the change to the whole project and revisit any requested code.
 - Save each walkthrough under `explanations/NNN-topic.md`. Include the commit it explains

@@ -175,6 +175,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     001–005 gain a note that points to record 007. Decision: correct the ceilings and the résumé, and
     leave the old records as measured. Seeded bugs so far: 26 planted, 25 caught (splits 5 of 5, ipc
     8 of 8, workers 4 of 5, scheduler 8 of 8).
+21. **Explain every commit.** At the user's request, every commit that changes code gets a detailed
+    walkthrough under `explanations/`, committed before the next code change, and
+    `explanations/README.md` maps every commit to its explanation. Commits that change only documents
+    are explained by their entry here.
 
 ## Benchmarks
 
