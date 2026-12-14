@@ -45,7 +45,8 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   spilled at a fixed memory budget, and `heapq` merges. Four workers capped at 128 MiB sort a 256 MiB,
   5.58-million-line log in 2.41 s, byte-identical to GNU sort. That is 2.86× faster than the same tasks in
   one process, 1.82× faster than an in-memory CPython sort that peaks at 1.2 GB, and within 1.24× of GNU
-  sort's 1.95 s, with no worker above 66 MiB.
+  sort's 1.95 s, with no worker above 66 MiB. A startup check refuses any memory budget that cannot fit
+  under the cap; at the largest it allows, workers still peaked 19 MiB under the cap.
 
 ## Milestones
 
@@ -1182,6 +1183,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - a fixed allowance for the baseline, which would drift as the coordinator imports more.
 
      Verified: 56 tests pass, and all 7 seeded bugs are caught.
+108. **Record the budget check's cost.** `perf/026-budget-check.md`:
+     - **Cost:** `vm_size()` takes 15.82 µs, 5.6× a raw read of `/proc/self/statm`. That is 0.0007% of a
+       job, so it stays.
+     - **Every budget the check allows runs under the 128 MiB cap.** At the largest, 99.2 MiB, workers
+       peaked at 108.3–109.3 MiB of address space.
+     - **The charge per row tracks a worker's peak within 5%,** and larger budgets were 1–4% slower than
+       64 MiB.
+
+     Résumé: the sort bullet gains the check.
 
 ## Benchmarks
 
@@ -1232,3 +1242,4 @@ quiet-host values are the rows marked "quiet".
 | `ef75910` | One map task over the first 100 MiB of the log, 64 MiB budget, sampled bounds, CPU 3 | 1,743.0–1,743.3 ms; 20 runs, 22,493,913 bytes | 1,157.1–1,158.2 ms (est.) | 1,713.0–1,729.4 ms | [024](perf/024-sort-tasks.md) |
 | `ef75910` | `sample_bounds`: 10,000 samples of the 256 MiB log, CPU 3 | 13.74–15.6 ms | 6.6 ms (est.) | 11.81–11.89 ms, by `mmap` | [024](perf/024-sort-tasks.md) |
 | `2485125` | `external_sort` of the 256 MiB log, 4 workers capped at 128 MiB, 64 MiB budget, CPUs 2–5 | 2,414.0 ms [2,376.0–2,451.4]; 48 runs, 57,764,424 bytes; workers ≤ 66 MiB RSS | 1,116.0–1,117.6 ms (est.) | 2,448.9 ms, `multiprocessing` | [025](perf/025-sort-job.md) |
+| `1cf9f59` | `vm_size()`, the budget check's cost, CPU 3 | 15.82 µs [15.65–16.46] | 2.5 µs (est.) | 2.82 µs, raw `statm` | [026](perf/026-budget-check.md) |
