@@ -1354,6 +1354,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Without it, the same budget spilled 27.**
 
      Verified: 65 tests pass, and both seeded bugs in the switch are caught.
+129. **Explain the combiner switch.** `explanations/050-combine-switch.md` counts the 64 MiB log both
+     ways:
+     - **with the combiner:** 16 runs of 7,064 bytes, workers at 13.6–14.4 MiB;
+     - **without it:** 32 runs of 377,737 bytes, workers at 51.4–52.9 MiB.
+
+     The outputs are byte for byte the same. It also explains why the first test could not tell the
+     buffers apart.
 
 ## Benchmarks
 
