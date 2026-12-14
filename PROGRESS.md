@@ -1586,6 +1586,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - memoizing by `(tail, shuffle)`, and post-order as a topological order of stages;
      - why a shared node is computed twice;
      - the recursion limit a chain of about a thousand wide nodes would reach.
+156. **Print a plan.** `describe(stages)` gives one line per stage: its operators, the stages it reads,
+     and its shuffle. `Dataset.explain()` returns that for its own plan. DESIGN's reference job prints:
+
+     ```
+     stage 1: read_csv -> filter -> map, hash shuffle
+     stage 2: group_by_key -> reduce, reads stage 1, range shuffle
+     stage 3: sort_by, reads stage 2
+     ```
+
+     That is milestone 4's first check: three stages. Verified: 80 tests pass, and all 5 seeded bugs are
+     caught.
 
 ## Benchmarks
 

@@ -74,6 +74,10 @@ class Dataset:
         every pair of records with equal keys. Keys found on one side only are dropped."""
         return Dataset(Node("join", [self.node, other.node]))
 
+    def explain(self):
+        """Return the plan's stages, one line each, as describe() prints them."""
+        return describe(stages(self.node))
+
     def collect(self):
         """Run the plan and return this Dataset's records as a list."""
         return run_local(self.node)
@@ -119,6 +123,16 @@ def stages(sink):
 
     stage_of(sink, None)
     return ordered
+
+
+def describe(plan):
+    """One line per stage of plan, a list from stages(): its nodes, the stages it reads and its shuffle."""
+    number, lines = {stage: i for i, stage in enumerate(plan, 1)}, []
+    for stage in plan:
+        reads = " and ".join(f"stage {number[parent]}" for parent in stage.parents)
+        cut = {None: "", "hash": ", hash shuffle"}.get(stage.shuffle, ", range shuffle")
+        lines.append(f"stage {number[stage]}: {stage!r}{', reads ' + reads if reads else ''}{cut}")
+    return "\n".join(lines)
 
 
 def read_local(node):  # empty lines are skipped, as a map task skips them

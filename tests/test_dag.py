@@ -5,7 +5,7 @@ import os
 import tempfile
 import unittest
 
-from dagrun.dag import SUM, Dataset, Node, order, stages
+from dagrun.dag import SUM, Dataset, Node, describe, order, stages
 
 
 class OrderTest(unittest.TestCase):
@@ -140,6 +140,9 @@ class StagesTest(unittest.TestCase):
                          ["read_csv -> filter -> map", "group_by_key -> reduce", "sort_by"])
         self.assertEqual([s.parents for s in plan], [[], [plan[0]], [plan[1]]])
         self.assertEqual([s.shuffle for s in plan], ["hash", job.node, None])  # ranges of the sort_by key
+        self.assertEqual(job.explain(), "stage 1: read_csv -> filter -> map, hash shuffle\n"
+                                        "stage 2: group_by_key -> reduce, reads stage 1, range shuffle\n"
+                                        "stage 3: sort_by, reads stage 2")
 
     def test_a_node_read_through_two_shuffles_is_computed_once_for_each(self):
         x = self.rows.map(lambda r: (r.path, int(r.ms)))
@@ -150,6 +153,8 @@ class StagesTest(unittest.TestCase):
         self.assertEqual([[plan.index(p) for p in s.parents] for s in plan], [[], [0], [], [2], [1, 3]])
         self.assertEqual([s.shuffle for s in plan], ["hash", "hash", by_ms.node, "hash", None])
         self.assertIs(plan[0].nodes[1], plan[2].nodes[1])  # one node, run in two stages
+        self.assertEqual(describe(plan).splitlines()[3:], ["stage 4: sort_by, reads stage 3, hash shuffle",
+                                                           "stage 5: join, reads stage 2 and stage 4"])
 
     def test_a_self_join_reads_one_stage_twice_and_a_cycle_is_rejected(self):
         x = self.rows.map(lambda r: (r.path, int(r.ms)))
