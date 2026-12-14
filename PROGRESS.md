@@ -93,6 +93,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     64 MiB message takes 184–185 ms against 17.6 ms in C, and 65,663 page faults on four new 64 MiB
     buffers explain about 143 ms of it. perf/000 gains the socket limits and the 1.88 GB/s first-touch
     rate. Decision: measure the ideal in C, since no Python code can show the kernel's own cost.
+11. **Receive into a reused buffer.** Each `Receiver` now allocates one 256 KiB `bytearray`, calls
+    `recv_into` on a `memoryview` of it and appends only the bytes received to `pending`. Decision:
+    allocate the receive buffer once per socket. Rejected: a smaller `recv` (64 KiB measured 31 µs a
+    round trip, but still allocates on every call and caps large reads at 64 KiB) and receiving
+    straight into `pending` (a `bytearray` cannot lend its spare capacity to `recv_into` without
+    being resized twice per call). Verified: the 4 ipc tests pass unchanged; three seeded bugs in
+    the new lines fail them.
 
 ## Benchmarks
 
