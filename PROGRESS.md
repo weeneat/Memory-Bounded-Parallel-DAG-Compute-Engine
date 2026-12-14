@@ -1462,6 +1462,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Decision: keep `graphlib`. Ordering is 3 parts in a million of record 032's job, and `graphlib`
      names the cycle.
+140. **Explain ordering a plan.** `explanations/052-plan-order.md` traces the diamond plan through the
+     walk, `graphlib`'s counts and successor lists, and Kahn's rounds, then names a three-node cycle.
+     It covers identity hashing, explicit stacks against the recursion limit, and `raise ... from None`.
 
 ## Benchmarks
 

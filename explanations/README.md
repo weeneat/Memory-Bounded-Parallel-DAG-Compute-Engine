@@ -150,3 +150,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 135 | `21e0bb5` | Record milestone 3's combiner check | PROGRESS entry 135 |
 | 136 | `94da6f4` | Measure the sort as a general job | PROGRESS entry 136 |
 | 137 | `6bc4d14` | Measure the pair buffer | PROGRESS entry 137 |
+| 138 | `4ba1003` | Order a plan's operators and reject cycles | [052](052-plan-order.md) |
+| 139 | `afe47d3` | Measure ordering a plan | PROGRESS entry 139 |
