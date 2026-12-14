@@ -262,6 +262,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     Rejected: tuning the word count further, since about 97% of its time is CPython's per-word
     cost inside C, in `split()` and the count.
     Perf: [008](perf/008-word-count.md).
+37. **Explain the C word count.** `explanations/013-c-word-count.md` walks through `bench/wordcount.c`
+    from commit 36 on `b"to be or\nnot to be"`: FNV-1a hashes, slots 49,316, 117,056, 23,716 and
+    40,778, linear probing, keys that point into the mapped file, and `MAP_POPULATE`. It also says why
+    C needs 17.3 ns a word where Python needs 115.
 
 ## Benchmarks
 

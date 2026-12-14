@@ -47,3 +47,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 32 | `c7cb421` | Count words in parallel | [011](011-word-count.md) |
 | 33 | `5128e48` | Explain the word count | PROGRESS entry 33 |
 | 34 | `27a97df` | Benchmark the word count on seeded Zipf text | [012](012-word-count-benchmark.md) |
+| 35 | `8eec3cf` | Explain the word-count benchmark | PROGRESS entry 35 |
+| 36 | `0480349` | Record the perf of the word count | `bench/wordcount.c`: [013](013-c-word-count.md); perf 008 |
