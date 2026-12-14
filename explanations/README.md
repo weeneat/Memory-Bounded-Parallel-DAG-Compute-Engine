@@ -169,3 +169,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 154 | `4cff895` | Measure cutting into stages | PROGRESS entry 154 |
 | 155 | `c7cd790` | Explain cutting into stages | PROGRESS entry 155 |
 | 157 | `ac8c50f` | Mark milestone 4 in progress | PROGRESS entry 157 |
+| 156 | `1b020c9` | Print a plan's stages | [058](058-describe.md) |
+| 158 | `cde4b94` | Measure printing a plan | PROGRESS entry 158 |

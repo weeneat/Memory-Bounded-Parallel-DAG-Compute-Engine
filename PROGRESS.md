@@ -1604,6 +1604,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      3.22 µs, 1.88× a hand-written formatter. Its per-stage dict literal, `__repr__` call and generator
      expressions explain the difference. `explain` takes 22.38 µs, most of it planning. No change: a plan is
      printed once.
+159. **Explain printing a plan.** `explanations/058-describe.md` traces `describe`'s per-stage values on
+     DESIGN's reference job and a five-stage plan. It covers:
+     - identity-hashed stages as dict keys, and `" and ".join`;
+     - a dict literal as a lookup table with `get`'s default;
+     - `!r` and conditional expressions inside f-strings.
 
 ## Benchmarks
 
