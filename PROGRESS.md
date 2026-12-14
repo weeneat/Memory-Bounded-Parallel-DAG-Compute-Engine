@@ -1306,6 +1306,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      tests patch `run`.
 
      Verified: 62 tests pass unchanged, and all 5 seeded bugs in the new paths are caught.
+123. **Explain the job runner.** `explanations/047-run-job.md` traces a two-worker sort through
+     `run_job`. It covers:
+     - how a `functools.partial` pickles, as references to `functools.partial` and
+       `dagrun.sort.map_task`, where a lambda cannot;
+     - what the earlier sampling changes;
+     - why `run_job` stays in `sort.py`.
 
 ## Benchmarks
 
