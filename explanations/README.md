@@ -78,3 +78,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 63 | `632dcd6` | Explain the coordinator's cleanup | PROGRESS entry 63 |
 | 64 | `724443f` | Time a transfer between two processes | [025](025-transfer-harness.md) |
 | 65 | `413fbd8` | Explain the transfer harness | PROGRESS entry 65 |
+| 66 | `94b6abb` | Send rows through a multiprocessing.Queue | [026](026-queue-method.md) |

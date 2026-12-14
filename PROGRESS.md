@@ -645,6 +645,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     Verified: 37 tests pass with no `ResourceWarning`. All eight seeded bugs are caught. One, not
     waiting for the feeder thread, is caught only by the suite's timeout: the producer exits before
     `None` is written, and the consumer waits for it.
+67. **Explain the queue method.** `explanations/026-queue-method.md` traces 40 rows of 5,000 bytes. They
+    form batches of 14, 14 and 12 rows. Under `strace -f`:
+    - the queue makes a pipe and three semaphores in `/dev/shm`, whose names it unlinks at once;
+    - the first `put` starts a feeder thread;
+    - each 70,100-byte pickle passes through the 64 KiB pipe in two reads.
+
+    It covers why the fork context matters (checked: the default context leaves `sem.mp-*` names and
+    starts a resource tracker), why `join_thread()` is needed before `os._exit`, the `ResourceWarning`
+    fix, and the eight seeded bugs.
 
 ## Benchmarks
 
