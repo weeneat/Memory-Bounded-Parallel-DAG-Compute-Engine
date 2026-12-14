@@ -283,6 +283,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     69,624-byte file in 17 pages whose unwritten gap reads as zeros. It covers `O_EXCL`, `O_CLOEXEC`,
     `pwrite`, Python's `%` with a negative left side, page-aligned `mmap` offsets, `bytearray`
     growth, and the nine seeded bugs.
+40. **Benchmark the block writer.** `bench/shm.py` packs the first 100 MiB of the seeded access log,
+    2,176,388 rows, into a `/dev/shm` segment 7 times with `BlockWriter` and 7 times with `one_loop`.
+    `one_loop` does the same steps in one loop over local names, and was the fastest of six CPython
+    variants tried. Each timed call creates, fills and deletes its segment.
+    `tests/test_bench_shm.py` checks that both write byte-identical segments, so the baseline stays
+    honest if the writer changes. Rejected baselines:
+    - packing all rows with `map` and `join`, with no Python step per row: 1.8× slower, since it
+      makes several passes over 2.2 million scattered objects;
+    - one fixed buffer filled with `pack_into` and slice assignment: also 1.8× slower.
+
+    Verified: 22 tests pass.
 
 ## Benchmarks
 
