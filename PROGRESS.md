@@ -1547,8 +1547,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - writing to a temporary file and renaming it, which waits for the parallel writer and its crash
        recovery.
 
-     Verified: 77 tests pass, and all 7 seeded bugs are caught. A first run let an appending writer
-     survive, so the test now starts from a longer, stale file.
+     Verified: 77 tests pass, and all 6 seeded bugs are caught. A first run let an appending writer
+     survive, so the test now starts from a longer, stale file. (This entry first said 7, counting the
+     appending writer once per run; corrected in entry 152.)
 151. **Measure writing (record 039).** `write`'s own lines put 99,375 sorted records, 1.86 MB, into a file
      in 45.02 ms: 1.76× the cheapest CPython found (one `write` of joined f-strings, 25.52 ms) and 33.3×
      an estimated ideal.
@@ -1557,6 +1558,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        the heap: 221.5 ns a record, against 126.2 in file order.
      - **`csv.writer` adds about 196 ns a record,** mostly by calling `write` once per line. That is the
        price of quoting, which the practical lacks.
+152. **Explain writing.** `explanations/056-write.md` traces DESIGN's reference job on six rows to the
+     bytes it writes and the system calls behind them. It covers:
+     - the `csv` module's quoting rules;
+     - `open`'s flags, umask and buffering: 16 `write` calls for 99,375 lines;
+     - why a failed plan leaves the file truncated.
+
+     It also corrects entry 150's seeded-bug count to 6.
 
 ## Benchmarks
 
