@@ -1009,6 +1009,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - at an inner block boundary.
 
     All five seeded bugs are caught, among them a reader that checks only for a clean end.
+93. **Record the end marker's cost.** `perf/021-end-marker.md` runs `85c2fda` and `7fc65ac` interleaved
+    on the 2,176,388 sorted log rows. No change is measurable:
+    - writes are 0.993–1.006× the old, and reads 1.000–1.002×;
+    - each new median lies inside the old range.
+
+    The check alone costs 32.5–33.6 ns a block, 0.056–0.058 ms a run, which is 0.02% of a read. A first
+    try drained at module level, which made both versions' reads about 12 ns a row slower. The record
+    keeps that, and the script now drains inside a function.
+
+    Résumé: unchanged.
 
 ## Benchmarks
 
@@ -1053,3 +1063,4 @@ quiet-host values are the rows marked "quiet".
 | `2d8b6a7` | Move 97.9 MiB of log rows, CPUs 2 and 3: by descriptor; by `multiprocessing.Queue`, both cut alike | 0.177–0.182 s, CPU 0.18 s; 0.177–0.179 s, CPU 0.27–0.28 s | 76.2 ms; 45.6 ms (est.) | 0.166 s; 0.098 s | [019](perf/019-transfer-comparison.md) |
 | `2d8b6a7` | The same five times, 489.6 MiB | 0.605–0.626 s, CPU 0.93–0.96 s; 0.941–0.944 s, CPU 1.43–1.45 s | 281.0 ms; 228 ms (est.) | 0.600 s; 0.489 s | [019](perf/019-transfer-comparison.md) |
 | `7fc65ac` | Write the 2,176,388 log rows, sorted, as a zlib run, then read it back, CPU 3 | 665.4–669.9 ms and 261.9–263.7 ms; 20,079,194 bytes, 5.1× smaller | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [020](perf/020-runs.md) |
+| `85c2fda` | The same with the end marker; `7fc65ac` alongside | 655.1–670.7 ms and 262.2 ms; 0.993–1.006× and 1.000–1.002× `7fc65ac` | 502.2–506.1 ms and 203.0–203.3 ms (est.) | the same | [021](perf/021-end-marker.md) |
