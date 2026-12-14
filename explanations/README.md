@@ -124,3 +124,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 109 | `9ab04cf` | Explain the budget check | PROGRESS entry 109 |
 | 110 | `f657291` | Benchmark milestone 3's sort against GNU sort | [042](042-sort-benchmark.md) |
 | 111 | `9ad093d` | Record milestone 3's sort check | PROGRESS entry 111 |
+| 112 | `7dbedf4` | Explain the sort benchmark | PROGRESS entry 112 |

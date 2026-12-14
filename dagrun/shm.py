@@ -16,18 +16,21 @@ VERSION = 2  # marshal's format 2 has no back-references: it writes every record
 PREFIX = 5  # what it writes before the list and before each record: a type byte and a 4-byte number
 
 
-def cuts(records):
-    """Yield (start, end, length) for consecutive slices of records, each the most that one block holds."""
+def cuts(records, size=len):
+    """Yield (start, end, length) for consecutive slices of records, each the most that one block holds.
+
+    size(record) is a record's marshalled length less PREFIX: len for bytes, as BlockWriter needs.
+    """
     start, count = 0, 1
     while start < len(records):
         end = min(start + count, len(records))  # first guess: as many records as the last block held
-        length = PREFIX * (end - start + 1) + sum(map(len, records[start:end]))
-        while end < len(records) and length + PREFIX + len(records[end]) <= BLOCK:
-            length += PREFIX + len(records[end])
+        length = PREFIX * (end - start + 1) + sum(map(size, records[start:end]))
+        while end < len(records) and length + PREFIX + size(records[end]) <= BLOCK:
+            length += PREFIX + size(records[end])
             end += 1
         while length > BLOCK and end - start > 1:  # too many: drop records, keeping at least one
             end -= 1
-            length -= PREFIX + len(records[end])
+            length -= PREFIX + size(records[end])
         yield start, end, length
         start, count = end, end - start
 

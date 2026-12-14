@@ -22,10 +22,10 @@ LEVEL = 1  # zlib's fastest level, since a run is written once and read once
 OVERHEAD = 56
 
 
-def write_run(path, records):
+def write_run(path, records, size=len):
     """Write records, already sorted, to a new run file at path, and return the file's size."""
     with open(path, "xb") as f:  # "x" refuses an existing file, so one attempt never overwrites another's
-        for start, end, _ in cuts(records):
+        for start, end, _ in cuts(records, size):  # size, as cuts takes it, for records other than bytes
             block = zlib.compress(marshal.dumps(records[start:end], VERSION), LEVEL)
             f.write(LENGTH.pack(len(block)))
             f.write(block)

@@ -1232,6 +1232,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - how `wait4` gives one child's usage where `RUSAGE_CHILDREN` gave the largest child's,
        309.9 MiB;
      - why a child's `ru_maxrss` keeps its parent's high-water mark across `exec`.
+113. **Let runs hold pairs.** `cuts` and `write_run` take `size`, a record's marshalled length less
+     `PREFIX`, defaulting to `len`. The combiner's runs will hold `(key, partial)` pairs, for which
+     `len` is 2. Bytes records and `BlockWriter` are unchanged.
+
+     Rejected: encoding pairs as bytes such as `key + b"\0" + digits`, which would make every reduce
+     task parse numbers out of text.
+
+     Verified: 57 tests pass, and all 4 seeded bugs are caught. A first test with pairs of one size
+     never reached the shrinking loop, so its second half has longer keys.
 
 ## Benchmarks
 

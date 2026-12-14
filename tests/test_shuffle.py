@@ -6,7 +6,7 @@ import unittest
 import zlib
 
 from dagrun.shm import BLOCK
-from dagrun.shuffle import LENGTH, OVERHEAD, SpillBuffer, merge_runs, read_run, write_lines, write_run
+from dagrun.shuffle import END, LENGTH, OVERHEAD, SpillBuffer, merge_runs, read_run, write_lines, write_run
 
 
 class RunTest(unittest.TestCase):
@@ -71,6 +71,18 @@ class RunTest(unittest.TestCase):
             write_lines(self.path, [b"other"])
         self.assertEqual(write_lines(self.path + "empty", []), 0)
         self.assertEqual(write_lines(self.path + "list", [b"x"] * 5_000), 10_000)  # a list is read once too
+
+    def test_a_run_of_pairs_fills_its_blocks_by_the_size_it_is_given(self):
+        pairs = ([(b"/api/orders/%07d" % i, i) for i in range(10_000)]  # 34 bytes each in marshal format 2,
+                 + [(b"/api/orders/%07d/" % i + b"x" * 40, i) for i in range(10_000, 20_000)])  # then 75
+        write_run(self.path, pairs, lambda pair: len(pair[0]) + 10)
+        self.assertEqual(list(read_run(self.path)), pairs)
+        sizes = []
+        with open(self.path, "rb") as f:
+            while (header := f.read(LENGTH.size)) != END:
+                sizes.append(len(zlib.decompress(f.read(LENGTH.unpack(header)[0]))))
+        self.assertTrue(all(BLOCK - 75 < size <= BLOCK for size in sizes[:-1]))  # full, and never over
+        self.assertEqual(sum(sizes), 5 * len(sizes) + (34 + 75) * 10_000)  # a list's 5 bytes, then its pairs
 
 
 class SpillBufferTest(unittest.TestCase):
