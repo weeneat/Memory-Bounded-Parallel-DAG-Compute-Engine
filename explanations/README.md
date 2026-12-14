@@ -148,3 +148,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 133 | `7d9d539` | Measure the combiner's charge | PROGRESS entry 133 |
 | 134 | `dcad2af` | Measure folding sorted runs | PROGRESS entry 134 |
 | 135 | `21e0bb5` | Record milestone 3's combiner check | PROGRESS entry 135 |
+| 136 | `94da6f4` | Measure the sort as a general job | PROGRESS entry 136 |

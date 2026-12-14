@@ -1434,6 +1434,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        rounds differ by −80 to +49 ms, so no change can be told from noise.
      - **Identical results:** every run wrote 48 runs of 57,764,424 bytes, and every output had GNU
        sort's SHA-256.
+137. **Measure the pair buffer (record 034).** `PairBuffer` at `4b9ff81` was measured on 2,176,388 log
+     pairs.
+     - **Holding:** 99.7 ns a pair, 1.21× a loop with locals and 9.0× the C floor (est.).
+     - **Spilling all of them:** 705.8 ns a pair. That is 1.09× dealing through a dict of each key's
+       partition, and 2.59× an ideal of zlib, crc32, a C sort and framing (est.).
+
+     Decision: keep both. The pair buffer is the baseline the combiner is measured against, and either
+     variant would complicate it without changing record 032.
+
+     All perf records owed for milestone 3's commits are now written.
 
 ## Benchmarks
 
@@ -1492,3 +1502,4 @@ quiet-host values are the rows marked "quiet".
 | `f293509` | `fold_runs` over 8 runs of 2,000,000 pairs: each key in two runs; 300 keys, CPU 3 | 1,028.1–1,033.2 ms; 778.7 ms | ≤ 262.7 ms (est.); ≤ 254.6 ms (est.) | 849.0 ms, a Python loop; 778.7 ms, ours | [031](perf/031-fold-runs.md) |
 | `502819f`, `f1c7d20` | `aggregate` COUNT by path of the 2 GiB log, 4 workers capped at 128 MiB, with and without the combiner, CPUs 2–5 | 4.68–5.41 s; without, 26.56–28.80 s; probes 4.36–4.59 s | 0.99 s from the drive; 0.59 s in the probes' cache state (est.) | 2.88–2.90 s, four forked `Counter`s | [032](perf/032-milestone-3-aggregate.md) |
 | `c0b7bf9` | `external_sort` of the 256 MiB log through `run_job`, against `cc010d5`, CPUs 2–5 | 2,468.1 ms [2,416.5–2,508.8]; before, 2,450.9 ms [2,419.1–2,496.5] | 1,117.6 ms (est., record 025) | 2,448.9 ms (record 025) | [033](perf/033-run-job.md) |
+| `4b9ff81` | `PairBuffer.extend` and `spill` of 2,176,388 log pairs, CPU 3 | 217.1 ms [214.1–218.3]; spill 1,536.1 ms [1,527.7–1,558.7] | 24.0 ms (est.); spill ≤ 592.6 ms (est.) | 179.3 ms, locals; spill 1,409.0 ms, a dict of partitions | [034](perf/034-pair-buffer.md) |
