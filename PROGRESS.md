@@ -1600,6 +1600,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 157. **Mark milestone 4 in progress.** The milestone table lists the two checks that pass: a cycle is
      rejected and named (commit 138), and the reference job prints three stages (commit 156). It also
      lists what remains.
+158. **Measure printing a plan (record 041).** `describe` prints the reference job's three stages in
+     3.22 µs, 1.88× a hand-written formatter. Its per-stage dict literal, `__repr__` call and generator
+     expressions explain the difference. `explain` takes 22.38 µs, most of it planning. No change: a plan is
+     printed once.
 
 ## Benchmarks
 
@@ -1665,3 +1669,4 @@ quiet-host values are the rows marked "quiet".
 | `dcf37e3` | `run_local` of a diamond join over 16 MiB, 348,218 rows, CPU 3 | 424.05 ms [413.14–426.16] | 11.31 ms (est.) | 216.24 ms, `rsplit` triples, a `Counter` and lookups | [038](perf/038-join.md) |
 | `6169beb` | `Dataset.write`'s lines for 99,375 sorted records, 1.86 MB, to ext4, CPU 3 | 45.02 ms [44.24–47.73] | 1.35 ms (est.) | 25.52 ms, one `write` of joined f-strings | [039](perf/039-write.md) |
 | `67f1483` | `stages` of the reference job (6 nodes) and of a 5,001-node chain, CPU 3 | 16.36 µs [15.77–16.52]; 10,662 µs [10,376–10,730] | 0.06 µs; 50 µs (est.) | 5.37 µs; 1,713 µs, a hand-written cutter | [040](perf/040-stages.md) |
+| `1b020c9` | `describe` of the reference job's 3 stages, CPU 3 | 3.22 µs [3.18–3.31] | 0.20 µs (est.) | 1.71 µs, a hand-written formatter | [041](perf/041-describe.md) |
