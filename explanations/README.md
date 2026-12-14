@@ -112,3 +112,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 97 | `2ab70b9` | Explain the spill buffer | PROGRESS entry 97 |
 | 98 | `17ce72a` | Merge runs and write lines | [038](038-merge.md) |
 | 99 | `19b86ee` | Record the merge's speed | PROGRESS entry 99 |
+| 100 | `d60887d` | Explain the merge | PROGRESS entry 100 |

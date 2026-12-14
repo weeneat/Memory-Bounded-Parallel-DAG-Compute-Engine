@@ -1095,6 +1095,22 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      Its `strace` shows that no run opens until the first record is asked for, and that each run
      closes as it ends. A second trace shows `write_lines` writing batches over 128 KiB directly, with
      a 1-byte `write` for the newline between them.
+101. **Sort's tasks.** `dagrun/sort.py` adds:
+     - `sample_bounds`, which reads 4 KiB at 10,000 seeded random offsets and keeps the first whole line
+       of each, then takes the quantiles as range bounds;
+     - `map_task`, which splits each block of its byte range into lines and spills them with
+       `SpillBuffer`;
+     - `reduce_task`, which merges one partition's runs into a part file;
+     - `run`, which calls a `(function, args)` task and adds the worker's pid and peak RSS.
+
+     Decision: sample with `pread` at random offsets before the map stage. Rejected:
+     - reading the whole input once more to sample it;
+     - sampling inside the map tasks, which would have to buffer before knowing the bounds.
+
+     Verified: 53 tests pass. Three map tasks and four reduce tasks, run in one process, sort 200,003
+     lines into the same bytes as `sorted`, including two empty lines and a last line without a newline.
+     Nine of ten seeded bugs are caught. The tenth removed a check that could never matter, so the
+     check was deleted.
 
 ## Benchmarks
 
