@@ -195,6 +195,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     commits 9 and 10: one round trip of `bench/ipc.py` across CPUs 2 and 4, the raw floor, the 64 MiB
     transfers and `bench/unix_limits.c`. Its question derives the 37 ms of a new 64 MiB buffer from
     16,384 first-touch faults.
+27. **Explain the reused receive buffer.** `explanations/006-reused-receive-buffer.md` walks through
+    commits 11 and 12 from a fresh `strace`. Over 100 receives the old `Receiver` made 101 `mmap` and
+    100 `mremap` calls on five runs of five, and the new one made no `mremap`. A new 256 KiB
+    `bytearray` took 66 page faults. The walkthrough also explains why glibc's dynamic mmap threshold
+    never rose.
 
 ## Benchmarks
 
