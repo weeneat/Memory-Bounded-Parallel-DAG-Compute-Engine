@@ -1686,6 +1686,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Verified:** 83 tests pass. Two fresh interpreters with different seeds place 25 keys the same,
        over all four partitions, while their `hash()`es differ. All 3 seeded bugs are caught: `hash()`,
        one partition, and `id()`.
+170. **Measure placing keys (record 045).** On the reference job's 99,375 error paths, `place` takes
+     146.3 ns a key.
+     - **Against the practical:** 1.35× an inline `crc32(k.encode()) % 4`; the difference is the call
+       and `str()`.
+     - **Against the ideal:** 18.4× an estimated 7.9 ns a key in C, from `crc32`'s measured 4.50 GB/s.
+     - `int` keys cost 183.4 ns, since `str()` builds a string.
+     - **Decision: keep the function.** It costs 14.5 ms against the fused stage's 183 ms.
 
 ## Benchmarks
 
@@ -1755,3 +1762,4 @@ quiet-host values are the rows marked "quiet".
 | `1b83275` | `stages` of a 20,001-node chain, against `67f1483`, alternating, CPU 3 | 37,862–37,914 µs (was 70,513–71,003) | 200 µs (est.) | 8,210–8,280 µs, a hand-written cutter | [042](perf/042-linear-walk.md) |
 | `14827e2` | The reference job's stage 1 fused, 16 MiB slice, 348,218 rows, CPU 3 | 198.20 ms [197.79–200.54]; 0 collections; peak 48.2 MiB | 4.79 ms (est.) | 105.28 ms, one comprehension without `Row`s | [043](perf/043-fuse.md) |
 | `ef5fda1` | The reference job's stage 1 fused, 16 MiB slice, against `14827e2`, alternating, CPU 3 | 183.34–185.84 ms (was 199.89–201.49) | 4.79 ms (est.) | 105.71–105.91 ms, one comprehension without `Row`s | [044](perf/044-make-once.md) |
+| `200ce94` | `place` of the reference job's 99,375 error paths into 4 partitions, CPU 3 | 14.542 ms [14.425–15.173], 146.3 ns a key | 0.79 ms (est.) | 10.764 ms, `crc32(k.encode()) % 4` inline | [045](perf/045-place.md) |
