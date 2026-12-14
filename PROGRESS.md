@@ -755,6 +755,31 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It covers format 2 against the default format's reference flags, the buffer protocol that lets
     `marshal.loads` read the mapping in place, the tests' independent format check and the eight
     seeded bugs.
+76. **Cut a list of records into blocks.** `dagrun/shm.py` gains `cuts(records)`. It yields
+    `(start, end, length)` for consecutive slices, each the most records that one block holds, with
+    the exact size marshal will give them.
+    - Each slice starts from a guess: as many records as the last slice held. One
+      `sum(map(len, ...))` sizes the guess in C.
+    - Python then steps one record at a time: forward while the next record fits, back while the
+      slice is too long. On rows of similar size, that is about one step per block, not one per row.
+
+    Decision: guess and step, the fastest of the five ways to cut that record 015 measured, at 20.0 ns
+    a row. It lands ahead of the writer that will use it, so that each commit stays near 80 lines.
+    Rejected:
+    - a Python loop over every row, at 62.5 ns a row;
+    - cumulative sums searched with `bisect`, at 42.4 ns a row and about 87 MB of ints for 2 million
+      rows (an estimate);
+    - `itertools.accumulate` and an `array('q')` of sums, at 53.1 and 57.9 ns a row.
+
+    Verified: 41 tests pass. One runs 34,063 records whose sizes change abruptly. Its slices must:
+    - cover every record once, in order;
+    - each have marshal's exact size;
+    - each be full;
+    - stay within a block unless they hold a single longer record.
+
+    Another test counts lookups: 2,533 for 20,000 records. All nine seeded bugs are caught. One makes
+    the cut never end. Its first run filled /dev/shm with 3.1 GB of empty blocks, so the test now
+    stops after one slice per record, plus one, using `islice`.
 
 ## Benchmarks
 

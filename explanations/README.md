@@ -87,3 +87,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 72 | `0c8d97b` | Explain the retired baselines | PROGRESS entry 72 |
 | 73 | `594c24b` | Pack each block as one marshalled list | [029](029-marshal-blocks.md) |
 | 74 | `c984609` | Record the marshalled blocks | PROGRESS entry 74 |
+| 75 | `82db61c` | Explain the marshalled blocks | PROGRESS entry 75 |

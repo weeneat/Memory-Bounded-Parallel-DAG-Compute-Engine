@@ -1,9 +1,10 @@
+import itertools
 import marshal
 import mmap
 import os
 import unittest
 
-from dagrun.shm import BLOCK, PREFIX, SHM, BlockWriter, read_block
+from dagrun.shm import BLOCK, PREFIX, SHM, BlockWriter, cuts, read_block
 
 
 def read_records(name, offset, length):
@@ -77,3 +78,33 @@ class BlockWriterTest(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "records must be bytes"):
             writer.flush()
         os.close(writer.fd)
+
+
+class CutsTest(unittest.TestCase):
+    def test_each_slice_is_the_most_one_block_holds_and_its_exact_size(self):
+        records = [b"a" * 32_761, b"b" * 32_760]  # 5 + (5 + 32,761) + (5 + 32,760): a block exactly
+        records += [b"s" * 10] * 9_000 + [b"m" * 3_000] * 60 + [b""] * 20_000  # guesses that grow and shrink
+        records += [b"x" * (BLOCK + 1)] + [b"t" * 40] * 5_000  # one record too long for any block
+        slices = list(itertools.islice(cuts(records), len(records) + 1))  # stops a cut that never ends
+        covered = [i for start, end, _ in slices for i in range(start, end)]
+        self.assertEqual(covered, list(range(len(records))))  # every record once, in order
+        for start, end, length in slices:
+            self.assertEqual(len(marshal.dumps(records[start:end], 2)), length)
+            self.assertTrue(length <= BLOCK or end - start == 1)  # longer only to hold one longer record
+            if end < len(records):
+                self.assertGreater(length + PREFIX + len(records[end]), BLOCK)  # the next did not fit
+        self.assertEqual(slices[0], (0, 2, BLOCK))
+        self.assertIn((29_062, 29_063, BLOCK + 1 + 2 * PREFIX), slices)
+        self.assertEqual(list(cuts([])), [])
+
+    def test_each_guess_starts_from_the_last_blocks_count(self):
+        class Counted(list):  # counts the records looked up one at a time, as stepping does
+            steps = 0
+
+            def __getitem__(self, i):
+                Counted.steps += isinstance(i, int)
+                return list.__getitem__(self, i)
+
+        slices = list(cuts(Counted([b"r" * 47] * 20_000)))  # 52 bytes each: 1,260 records a block
+        self.assertEqual(len(slices), 16)
+        self.assertLess(Counted.steps, 2_600)  # 2 a record as the first block grows, then 1 a block
