@@ -10,9 +10,15 @@
 
 ## The problem, seen through `strace`
 
-Commit 8's `receive` began with `data = self.sock.recv(RECV_SIZE)`. The scratch script
-`recv_trace.py` sends a 45-byte task frame and receives it 100 times. Under
-`strace -e trace=mmap,mremap,munmap,recvfrom`, the old `Receiver` produces this for every receive:
+Commit 8's `receive` began with `data = self.sock.recv(RECV_SIZE)`. The script
+`work/recv_trace_6946f85.py` sends a 45-byte task frame and receives it 100 times, with the old or
+the new `Receiver`. Under `strace`, the old one produces this for every receive:
+
+```sh
+git show 2b9419b:dagrun/ipc.py > work/ipc_old.py
+strace -e trace=mmap,mremap,munmap,recvfrom python3 work/recv_trace_6946f85.py old .
+```
+
 
 ```
 mmap(NULL, 266240, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7baaf4e24000

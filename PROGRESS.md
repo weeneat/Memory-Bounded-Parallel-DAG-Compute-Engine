@@ -200,6 +200,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     100 `mremap` calls on five runs of five, and the new one made no `mremap`. A new 256 KiB
     `bytearray` took 66 page faults. The walkthrough also explains why glibc's dynamic mmap threshold
     never rose.
+28. **Explain forked workers.** `explanations/007-forked-workers.md` walks through commit 13 from
+    `start_worker(lambda n: 10 // n)` and three tasks to exit code 0: fork and copy-on-write, why each
+    socket end must be closed, `os._exit`, zombies and `pidfd_open`, and the five seeded bugs. 006 now
+    runs its `strace` example from `work/`.
 
 ## Benchmarks
 
