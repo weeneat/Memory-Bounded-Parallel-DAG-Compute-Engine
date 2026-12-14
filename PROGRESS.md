@@ -1642,6 +1642,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **A hand-written generator** would gain only 5.1 ms.
      - **Looking up `head.args["row"]._make` once instead of per row** would save 15.3 ms. That is
        recorded as the next commit.
+165. **Explain fusing.** `explanations/060-fuse.md` traces the reference job's first stage on the 6-row
+     sample, printing each line read and each call of the user's functions. It covers:
+     - lazy `map` and `filter`, and the iterator chain;
+     - why `records = (… for line in records …)` is not self-referential;
+     - closures, and building with `node.args["fn"]` in the loop to avoid late binding;
+     - the parse's bytecode, plain and specialized, where `LOAD_ATTR _make` stays generic and builds a
+       bound method per row;
+     - why the fused stage runs no collections.
+
+     Résumé bullets are unchanged: fusion enters one when the parallel executor runs it end to end.
 
 ## Benchmarks
 
