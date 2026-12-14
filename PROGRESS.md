@@ -313,6 +313,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     faster. Rejected for now: a method that writes many records per call. perf/000 gains rows for
     writes into tmpfs, packing in C and a loop over many objects. Perf:
     [009](perf/009-block-writer.md).
+43. **Explain the C block writer.** `explanations/016-c-block-writer.md` traces `bench/shm_write.c`
+    from commit 42 on the log's first three rows, one 152-byte `pwrite`, under `strace`. It covers
+    `MAP_POPULATE`, `htonl`, rounding up with a mask (and why the mask must be 64 bits wide, checked
+    in C), the kernel-only pass, and what the program does not handle.
 
 ## Benchmarks
 

@@ -53,3 +53,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 38 | `7abdb39` | Write records into /dev/shm blocks | [014](014-block-writer.md) |
 | 39 | `3fdcebb` | Explain the block writer | PROGRESS entry 39 |
 | 40 | `f59cbbe` | Benchmark the block writer | [015](015-writer-benchmark.md) |
+| 41 | `b15017d` | Explain the writer benchmark | PROGRESS entry 41 |
+| 42 | `ffb8b62` | Record the perf of the block writer | `bench/shm_write.c`: [016](016-c-block-writer.md); perf 009 |
