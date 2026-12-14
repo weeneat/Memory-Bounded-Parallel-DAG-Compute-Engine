@@ -6,9 +6,9 @@ import tracemalloc
 import unittest
 import zlib
 
-from dagrun.combine import ENTRY, CombineBuffer, bound
+from dagrun.combine import ENTRY, CombineBuffer, bound, fold_runs
 from dagrun.shm import BLOCK, PREFIX, VERSION
-from dagrun.shuffle import END, LENGTH, read_run
+from dagrun.shuffle import END, LENGTH, read_run, write_run
 
 
 class CombineBufferTest(unittest.TestCase):
@@ -66,3 +66,15 @@ class CombineBufferTest(unittest.TestCase):
         tracemalloc.stop()
         self.assertEqual(sum(1 for _, path, _ in buffer.runs for _ in read_run(path)), 100_000)
         self.assertLess(peak, 8 << 20)
+
+    def test_the_reduce_folds_each_keys_partials_in_the_order_of_its_runs(self):
+        paths = [f"{self.prefix}-{i}" for i in range(3)]
+        runs = [[(b"a", 0.1), (b"c", 1.0)], [(b"a", 0.2), (b"b", 5.0)], [(b"a", 0.3)]]
+        for path, pairs in zip(paths, runs):
+            write_run(path, pairs, bound)
+        self.assertEqual(list(fold_runs(paths, operator.add)),
+                         [(b"a", 0.1 + 0.2 + 0.3), (b"b", 5.0), (b"c", 1.0)])
+        self.assertNotEqual(0.1 + 0.2 + 0.3, 0.3 + 0.2 + 0.1)  # 0.6000000000000001 against 0.6
+        self.assertEqual(list(fold_runs(paths[::-1], operator.add))[0], (b"a", 0.3 + 0.2 + 0.1))
+        self.assertEqual(list(fold_runs(paths, max)), [(b"a", 0.3), (b"b", 5.0), (b"c", 1.0)])
+        self.assertEqual(list(fold_runs([], operator.add)), [])

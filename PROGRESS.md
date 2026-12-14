@@ -1284,6 +1284,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - what an entry holds;
      - why the charge is fixed rather than read from `/proc`;
      - why folds charge nothing.
+120. **Fold the runs on the reduce side.** `fold_runs(paths, fold)` merges sorted runs of pairs by key
+     with `heapq.merge(key=...)`, which takes equal keys from earlier runs first, then folds each key's
+     partials with `functools.reduce`. Folding in the order of `paths` keeps float sums the same
+     between attempts.
+
+     Rejected: merging whole pairs, which orders equal keys by value, not by run.
+
+     Verified: 62 tests pass. 4 of 5 seeded bugs are caught; the fifth, `fold(b, a)`, is equivalent
+     for commutative folds.
 
 ## Benchmarks
 

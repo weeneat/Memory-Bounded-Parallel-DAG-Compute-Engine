@@ -1,8 +1,12 @@
 """The map-side combiner: partial aggregates by key, spilled as sorted runs of (key, partial) pairs."""
 
+import functools
+import heapq
+import itertools
+import operator
 import zlib
 
-from dagrun.shuffle import write_run
+from dagrun.shuffle import read_run, write_run
 
 # What a held entry costs beyond its key's length, measured at 148-168 bytes for 0.1-2 million keys: its
 # dict slot, the key's object header, a float or an int below 2**60, and 28-36 bytes while it spills
@@ -47,3 +51,12 @@ class CombineBuffer:
                 self.runs.append((partition, path, write_run(path, [(k, entries[k]) for k in keys], bound)))
         entries.clear()
         self.held = 0
+
+
+def fold_runs(paths, fold):
+    """Yield (key, partial) for each key of the sorted runs at paths, in key order. A key's partials fold
+    in the order of paths, so the same runs give the same result, even for a float sum."""
+    first = operator.itemgetter(0)
+    merged = heapq.merge(*map(read_run, paths), key=first)  # equal keys come from earlier runs first
+    for key, group in itertools.groupby(merged, first):
+        yield key, functools.reduce(fold, map(operator.itemgetter(1), group))
