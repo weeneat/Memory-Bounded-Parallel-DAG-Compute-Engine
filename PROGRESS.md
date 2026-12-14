@@ -1382,6 +1382,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Verified: 66 tests pass and all 5 seeded bugs are caught. The smallest-peak bug needed a stand-in
      sort that fills 64 MiB. On 64 MiB, all three rounds gave equal counts.
+132. **Explain the aggregate benchmark.** `explanations/051-aggregate-benchmark.md` traces six rows
+     through awk, gnusort and `uniq -c`, then the 64 MiB rounds.
+     - **With the combiner, the job ran 3.6× as fast as the pipeline;** without it, 1.35× slower.
+     - **A child started by `subprocess` reports at least its parent's peak RSS.** `vfork` lends it the
+       parent's address space, and `exec` records that space's high-water mark. So `pipeline`'s peak
+       has the bench process's peak, about 20 MiB, as a floor.
+     - **Forked workers carry no such floor:** `fork` resets the copy's mark.
 
 ## Benchmarks
 
