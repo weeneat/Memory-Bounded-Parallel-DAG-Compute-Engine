@@ -1508,6 +1508,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **`group_by_key` and `reduce(SUM)` take 5.74 ms of it,** 1.8%. Reading still dominates.
      - **Folding pairs as they come in a Python loop is slower,** at 7.90 ms. So a combiner's gain is in
        memory and shuffle volume, as record 032 found, not in CPU time.
+146. **Explain grouping and reducing.** `explanations/054-group-reduce.md` traces DESIGN's reference job
+     on six rows, and a subtraction fold that prints each call. It covers:
+     - `operator.add`, and why `SUM`'s associativity and commutativity allow a map-side combiner;
+     - `defaultdict`'s missing keys, and dict insertion order;
+     - `functools.reduce` as a left fold, and how the tests check it without repeating the code.
 
 ## Benchmarks
 

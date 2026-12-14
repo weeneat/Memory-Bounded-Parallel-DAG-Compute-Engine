@@ -156,3 +156,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 141 | `6cb42ce` | Build pipelines lazily with Dataset | [053](053-dataset.md) |
 | 142 | `59a6c34` | Measure the reference run | PROGRESS entry 142 |
 | 143 | `71562c5` | Explain building pipelines lazily | PROGRESS entry 143 |
+| 144 | `a9dbff9` | Group and reduce records by key | [054](054-group-reduce.md) |
+| 145 | `43eb52b` | Measure grouping and reducing | PROGRESS entry 145 |
