@@ -12,7 +12,7 @@ import time
 from bench.harness import MiB, machine_state, make_log
 from dagrun.ipc import Receiver, send
 from dagrun.segments import owned
-from dagrun.shm import BLOCK, SHM, BlockWriter, read_block
+from dagrun.shm import SHM, BlockWriter, cuts, read_block
 
 
 def cpu():
@@ -61,26 +61,14 @@ def transfer(method, load, passes):
     return count, int(ready), wall, producer, mine
 
 
-def batches(rows):
-    """Lists of consecutive rows, each ended once its rows fill a block as BlockWriter would pack them."""
-    batch, size = [], 0
-    for row in rows:
-        batch.append(row)
-        size += len(row) + 4  # a 4-byte length and the row
-        if size >= BLOCK:
-            yield batch
-            batch, size = [], 0
-    yield batch
-
-
 def by_queue():
-    """Send the rows through a multiprocessing.Queue, in lists of about one block each."""
+    """Send the rows through a multiprocessing.Queue, in the same lists as the descriptor method's blocks."""
     queue = multiprocessing.get_context("fork").Queue()
 
     def produce(rows, passes):
         for _ in range(passes):
-            for batch in batches(rows):
-                queue.put(batch)
+            for start, end, _ in cuts(rows):
+                queue.put(rows[start:end])
         queue.put(None)
         queue.close()
         queue.join_thread()  # wait until the feeder thread has written everything to the pipe
@@ -92,7 +80,6 @@ def by_queue():
         return count
 
     return produce, consume
-
 
 
 def by_descriptor(prefix):

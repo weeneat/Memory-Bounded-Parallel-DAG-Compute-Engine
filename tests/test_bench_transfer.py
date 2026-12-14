@@ -6,10 +6,10 @@ import time
 import unittest
 import warnings
 
-from bench.transfer import batches, by_descriptor, by_queue, transfer
+from bench.transfer import by_descriptor, by_queue, transfer
 from dagrun.ipc import Receiver, send
 from dagrun.segments import owned
-from dagrun.shm import BLOCK, SHM, BlockWriter
+from dagrun.shm import SHM, BlockWriter
 
 
 def by_socket():
@@ -124,14 +124,6 @@ class TransferTest(unittest.TestCase):
     def test_a_queue_delivers_every_row_of_every_pass(self):
         count, nbytes, _, _, _ = transfer(by_queue, lambda: ROWS, 3)
         self.assertEqual((count, nbytes), (3 * len(ROWS), 3 * sum(map(len, ROWS))))
-
-    def test_each_batch_ends_as_soon_as_its_rows_fill_a_block(self):
-        packed = [[len(row) + 4 for row in batch] for batch in batches(ROWS)]
-        self.assertEqual([row for batch in batches(ROWS) for row in batch], ROWS)
-        self.assertGreater(len(packed), 5)
-        for sizes in packed[:-1]:
-            self.assertGreaterEqual(sum(sizes), BLOCK)  # full
-            self.assertLess(sum(sizes[:-1]), BLOCK)  # and not before its last row
 
     def test_descriptors_deliver_every_row_and_leave_no_segment_or_open_socket(self):
         with warnings.catch_warnings(record=True) as caught, owned() as prefix:

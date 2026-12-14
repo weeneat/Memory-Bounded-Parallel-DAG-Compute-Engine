@@ -884,6 +884,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It covers `BaseException`, SIGKILL against SIGTERM, zombies and why the kill cannot reach a
     reused PID, and the test's `reap` helper. It notes that the worker pool's `close` waits for a
     stuck task, a trap for milestone 3.
+84. **Cut the queue's lists like the blocks.** `bench/transfer.py`'s queue producer now puts
+    `rows[start:end]` for each slice of `cuts`, in place of `batches()`, a Python loop over every
+    row. The two methods now carry the same lists. `batches()` and its test go, and a third blank
+    line before `by_descriptor` with them.
+
+    Decision: the same cuts on both sides, so that milestone 2's comparison measures the transport
+    and not the batching (records 015 and 018). Rejected: keeping `batches()`, which costs the queue
+    51 ns a row (record 015) that the descriptor method no longer pays.
+
+    Verified: 42 tests pass. Three of four seeded bugs are caught by the queue test, which counts
+    every row of every pass: a row too many, a row a list, the last list dropped. Putting each pass
+    as one list survives. It delivers every row, and only the benchmark shows the change of batch
+    size. The cut's own boundaries are `cuts`' tests.
 
 ## Benchmarks
 

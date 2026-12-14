@@ -95,3 +95,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 80 | `9cd33fd` | Record the whole-list writer | PROGRESS entry 80 |
 | 81 | `0ab7793` | Explain the whole-list writer | PROGRESS entry 81 |
 | 82 | `03fffc3` | Reap the producer when the consumer fails | [032](032-reap-the-producer.md) |
+| 83 | `61bbde0` | Explain the producer's reaping | PROGRESS entry 83 |
