@@ -165,3 +165,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 150 | `6169beb` | Write a Dataset to a CSV file | [056](056-write.md) |
 | 151 | `753a21f` | Measure writing | PROGRESS entry 151 |
 | 152 | `f1c5d65` | Explain writing | PROGRESS entry 152 |
+| 153 | `67f1483` | Cut a plan into stages | [057](057-stages.md) |
+| 154 | `4cff895` | Measure cutting into stages | PROGRESS entry 154 |

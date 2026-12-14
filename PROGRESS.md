@@ -1580,6 +1580,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **The narrow walk's `insert(0, ...)` is quadratic.** On chains of 5,001 and 20,001 nodes, the walks
        take 2.1 and 33.9 ms; 4× the nodes cost 16.1× the time.
      - Decision: fix it by appending and reversing once, in its own commit.
+155. **Explain cutting into stages.** `explanations/057-stages.md` replays `stages` with a print at each
+     step, on DESIGN's reference job, a node read through two shuffles, and a self-join. It covers:
+     - narrow against wide operators, and why a shuffle comes before a wide one;
+     - memoizing by `(tail, shuffle)`, and post-order as a topological order of stages;
+     - why a shared node is computed twice;
+     - the recursion limit a chain of about a thousand wide nodes would reach.
 
 ## Benchmarks
 
