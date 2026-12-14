@@ -519,6 +519,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - any number of digits, which crashed on an 11-digit name;
     - `delete` counting nothing;
     - the sweep deleting nothing.
+59. **Record the perf of the segment sweep.** `delete(pid)` removes 1,000 segments of 64 KiB in 7.0
+    ms. That is 1.09–1.11× the cheapest CPython code (one listing, then `unlink`), and 1.13–1.18× a C
+    program that lists `/dev/shm` and calls `unlinkat`. A startup sweep with nothing to delete takes
+    0.36 ms per 1,000 entries: about 4.5× the ideal of 0.08 ms (an estimate), and the cheapest CPython
+    measured. Diagnosis:
+    - **The kernel dominates.** An empty file's unlink costs 1.5–1.9 µs, and freeing each page 0.27–0.28
+      µs.
+    - **Two parts of `delete` cost more than they need to.** It runs 0.36–0.60 µs a segment above the
+      practical. `os.path.join` costs 0.20 µs of that, and rebuilding the prefix for every name 0.094
+      µs.
+    - **A sweep that deletes lists `/dev/shm` twice:** once itself, and again in `delete`.
+
+    Decision: keep both functions as they are. At the next change to `delete()`, build the prefix
+    once and drop `os.path.join`. perf/000 gains a row for deleting `/dev/shm` files. Perf:
+    [013](perf/013-segment-sweep.md).
 
 ## Benchmarks
 
@@ -549,3 +564,5 @@ quiet-host values are the rows marked "quiet".
 | `0f3739a` | Read those 1,701 blocks back, dropping each block's rows, on one core | 360.9–361.5 ms, 166 ns a row | 18.9 ms | 330.0–330.7 ms | [011](perf/011-block-reader.md) |
 | `f8256be` | A worker's life (fork, one task, exit, reap) on CPU 2, uncapped; capped in the same process | 813–814 µs; capped +9.9 µs (1.2%) | 190.9 µs (est.) | 576–587 µs | [012](perf/012-worker-cap.md) |
 | `f8256be` | Round trip of a task past its worker's 283 MiB cap, CPUs 2 and 4 | 181.2 µs, as for any failed task | 4–5 µs (est.) | 7.64 µs | [012](perf/012-worker-cap.md) |
+| `45d8f24` | Delete one coordinator's 1,000 segments of 64 KiB, CPU 3 | 7.00–7.01 ms | 5.95–6.20 ms | 6.31–6.42 ms | [013](perf/013-segment-sweep.md) |
+| `45d8f24` | Startup sweep of `/dev/shm` holding 1,000 segments of a running coordinator, CPU 3 | 0.357–0.360 ms | about 0.08 ms (est.) | 0.357–0.360 ms (ours) | [013](perf/013-segment-sweep.md) |

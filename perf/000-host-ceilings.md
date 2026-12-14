@@ -44,6 +44,7 @@ kept about six CPUs busy, and records 001–005 used limits measured under that 
 | Pack rows into 64 KiB blocks in C, one core | 23.5 ns a row: 51.2 ms [49.7–54.1] for 2,176,388 log rows of 47.2 bytes, creating and deleting the segment included; about 10.5 ns of it packing | `bench/shm_write.c`, first pass, on CPU 3, 7 runs. Packing is the total less the kernel's 21.4 + 7.0 ms (an estimate) |
 | Read 64 KiB `/dev/shm` blocks, one core | 6.8 µs a block with `pread`: 11.5–11.6 ms for 1,701 blocks, 111.4 MB, 9.6 GB/s. 6.9 µs to map one instead, read a byte of each page and unmap it: 11.7 ms | `bench/shm_read.c`, the passes that parse nothing, on CPU 3, 2 runs of 7. Each block's segment is opened and closed too, as `read_block` does |
 | Read and parse 64 KiB blocks in C, one core | 8.7–8.8 ns a row: 18.9–19.2 ms to `pread` the 1,701 blocks of 2,176,388 log rows and copy each record out, 3.4–3.5 ns of it parsing from cache. Mapped instead: 24.5–25.0 ms, with 5.9–6.1 ns of parsing, since the parse then reads the block from DRAM | `bench/shm_read.c`, the passes that copy records out, on CPU 3, 2 runs of 7. Parsing is a pass less the same pass without parsing (an estimate) |
+| Delete `/dev/shm` files, one core | 1.49–1.85 µs a file to list `/dev/shm` and `unlinkat` an empty one; 5.95–6.20 µs at 64 KiB, so 0.27–0.28 µs a page; listing alone 0.071–0.075 µs a name | `work/segments_ideal.c` (source in [record 013](013-segment-sweep.md)) on CPU 3: 7 passes over 1,000 fresh files, run twice |
 
 The memory rows came from this script, run from the repository root with `taskset -c 2` for the
 single-core lines (the forked children set their own CPUs):
@@ -116,6 +117,8 @@ for k in (1, 2, 4, 6, 12):   # k processes, each scanning a private 128 MiB copy
 - Reading a 64 KiB block back costs the kernel about 7 µs, mapped or copied. A copy leaves the block in
   L2 for the parse, while a mapped block is first read from DRAM by the parse, so copying with `pread`
   wins in C. It wins in CPython too, where an mmap object's buffer calls also cost more (record 011).
+- Deleting a `/dev/shm` file costs the kernel 1.5–1.9 µs plus 0.27 µs a page, so cleaning up after a
+  run costs little beside writing its segments: 1,000 segments of 64 KiB take about 6 ms.
 
 ## Pitfall met while measuring
 
