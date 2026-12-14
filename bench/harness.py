@@ -1,5 +1,6 @@
 """Benchmark helpers: the machine state, a seeded access log and repeated timing."""
 
+import itertools
 import os
 import random
 import statistics
@@ -37,6 +38,21 @@ def make_log(path, size, seed=7):
                     f"{rng.choice((200, 200, 200, 304, 404, 500, 503))},{rng.randrange(1, 2000)}\n"
                     for _ in range(10_000)]
             written += f.write("".join(rows).encode())
+
+
+def make_text(path, size, seed=7):
+    """Write seeded text of at least size bytes: lines of 12 words drawn with Zipf weights."""
+    if os.path.exists(path) and os.path.getsize(path) >= size:
+        return
+    rng = random.Random(seed)
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    vocab = ["".join(rng.choices(letters, k=rng.randint(2, 9))) for _ in range(50_000)]
+    weights = list(itertools.accumulate(1 / r for r in range(1, len(vocab) + 1)))  # Zipf: 1 / rank
+    with open(path, "wb") as f:
+        while f.tell() < size:
+            words = rng.choices(vocab, cum_weights=weights, k=12_000)
+            lines = (" ".join(words[i:i + 12]) for i in range(0, len(words), 12))
+            f.write(("\n".join(lines) + "\n").encode())
 
 
 def bench(label, fn, reps, nbytes=0):

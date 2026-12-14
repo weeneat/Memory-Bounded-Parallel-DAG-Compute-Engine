@@ -231,6 +231,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     `b"to be or\nnot to be"` on two workers to the merged `Counter`. It explains why no word is
     counted in pieces and covers the five seeded bugs. Its question uses a measurement: merging four
     50,000-word `Counter`s takes 18.9 ms, 0.31 ms of it the first merge, which `dict.update` does in C.
+34. **Benchmark the word count.** `bench.harness.make_text` writes seeded text: lines of 12 words drawn
+    with Zipf weights (1 / rank) from 50,000 random lowercase words of 2–9 letters, about 6.5 bytes a
+    word. `bench/wordcount.py` runs on CPUs 1–5, five physical cores. It times one process counting
+    the whole file, then `free_running` forks that only count their range, and `word_count`, for 1, 2
+    and 4 workers. Decision: the practical for n workers is forks that count and exit, so ours minus
+    practical is the cost of the pool, the results and the merge. Rejected: pinning each worker,
+    because `word_count` forks its own pool; printing ns per word, so the commit stays within 50
+    lines (the record derives it). Verified: 19 tests pass, and a 1 MiB run matched one `Counter`.
 
 ## Benchmarks
 
