@@ -1783,6 +1783,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        at once rather than silently.
      - **Verified:** 89 tests pass, and all 9 seeded bugs are caught, among them a skip loop that skips
        once (`if` for `while`) and a merge without its key.
+182. **Measure grouping and joining (record 049).** The workload is the reference job's 99,375 error pairs
+     from 4 map tasks into 4 partitions.
+     - **Times:** `group_runs` takes 36.39–36.84 ms with 4 runs a partition and 55.71–57.57 ms with 24.
+       `join_groups` takes 45.04–45.12 ms.
+     - **Gaps:** 1.92–2.31× and 1.74–1.76× a stable block-wise merge by key, which is faster than sorting
+       the partition in memory. The ideal is about 3.2–4.5 ms (estimates).
+     - **`heapq.merge` is 203–438 ns of each pair,** in Python.
+     - **The probe's first run held 348,218 row lists,** and each collection then cost 0.49 ms instead
+       of 0.11.
+     - **Decision:** none yet. The merge swap is the question already put to the user.
 
 ## Benchmarks
 
@@ -1856,3 +1866,4 @@ quiet-host values are the rows marked "quiet".
 | `4650f00` | `ShuffleBuffer` of the reference job's 99,375 map output pairs into 4 partitions, one spill, CPU 3 | 73.07 ms [72.17–77.94] | 10.3 ms (est.) | 41.62 ms, an inline partition, sort and `write_run` | [046](perf/046-shuffle-buffer.md) |
 | `486940a` | `ShuffleBuffer` of the reference job's 99,375 map output pairs, one spill, against `4650f00`, alternating, CPU 3 | 65.75–66.99 ms (was 74.01–74.81) | 10.3 ms (est.) | 44.30–45.26 ms, an inline partition, sort and `write_run` | [047](perf/047-batch-charge.md) |
 | `e2814eb` | `ShuffleBuffer` with stride 256 of 348,218 `(ms, path)` pairs in one partition, 64 MiB and 2 MiB budgets, CPU 3 | 230.18 and 193.79 ms, against 229.81 and 193.13 without a stride | 14 µs for the sample (est.) | The same slice; the split is within 0.5% and 3.5% of even | [048](perf/048-range-sample.md) |
+| `f13c352` | `group_runs` and `join_groups` over the reference job's 99,375 error pairs from 4 map tasks in 4 partitions, CPU 3 | 36.39–36.84 ms (4 runs a partition), 55.71–57.57 ms (24); join 45.04–45.12 ms | 3.23, 4.52 and 3.73 ms (est.) | 19.00–19.09, 24.94–25.16 and 25.67–25.88 ms, a stable block-wise merge | [049](perf/049-group-join.md) |
