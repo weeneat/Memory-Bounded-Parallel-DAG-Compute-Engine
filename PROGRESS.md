@@ -598,6 +598,32 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     - why a worker forked inside `owned()` never runs its `finally` (checked: a worker's `SIGTERM`
       left the coordinator's segment in place);
     - the six seeded bugs.
+64. **Time a transfer between two processes.** `bench/transfer.py` starts milestone 2's transfer
+    benchmark with `transfer(method, load, passes)`:
+    - it forks a producer, which loads its rows untimed and waits for the go;
+    - the producer then sends the rows `passes` times by `method`, while this process receives them;
+    - it returns the rows received, the bytes sent, the wall time, and both processes' CPU seconds
+      after the go.
+
+    A method is a pair: `produce(rows, passes)` runs in the producer, `consume()` here. `getrusage`
+    counts user and kernel time over all of a process's threads, so it includes a
+    `multiprocessing.Queue`'s feeder thread. If the producer dies while loading, `transfer` reaps it
+    and raises.
+
+    Decision: each process measures its own CPU time from the go, and the producer reports its share
+    over a control socket pair. Rejected:
+    - the child's whole `rusage` from `os.wait4`, which would include loading 100 MiB of rows;
+    - timing both sides in one process, which would hide how the work splits between them.
+
+    Verified: 35 tests pass. A test method pickles each pass whole through a socket pair. The tests
+    check:
+    - the counts;
+    - that 0.2 s of CPU spent loading is not counted;
+    - that 0.2 s spent in the kernel reading `/dev/zero` is;
+    - that a producer dying while loading is reported and reaped.
+
+    All five seeded bugs are caught. One, the coordinator keeping its copy of the producer's control
+    socket, is caught only by the suite's timeout: the coordinator never sees end of file.
 
 ## Benchmarks
 

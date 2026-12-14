@@ -75,3 +75,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 60 | `281fa7d` | Explain the segment sweep | PROGRESS entry 60 |
 | 61 | `8411049` | Delete a coordinator's segments however it ends | [024](024-owned-cleanup.md) |
 | 62 | `b03ccdc` | Record the perf of the coordinator's cleanup | PROGRESS entry 62; perf 014 |
+| 63 | `632dcd6` | Explain the coordinator's cleanup | PROGRESS entry 63 |
