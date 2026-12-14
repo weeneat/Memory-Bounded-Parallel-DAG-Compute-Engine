@@ -5,9 +5,10 @@ import time
 import unittest
 import warnings
 
-from bench.transfer import batches, by_queue, transfer
+from bench.transfer import batches, by_descriptor, by_queue, transfer
 from dagrun.ipc import Receiver, send
-from dagrun.shm import BLOCK
+from dagrun.segments import owned
+from dagrun.shm import BLOCK, SHM
 
 
 def by_socket():
@@ -94,3 +95,13 @@ class TransferTest(unittest.TestCase):
         for sizes in packed[:-1]:
             self.assertGreaterEqual(sum(sizes), BLOCK)  # full
             self.assertLess(sum(sizes[:-1]), BLOCK)  # and not before its last row
+
+    def test_descriptors_deliver_every_row_and_leave_no_segment_or_open_socket(self):
+        with warnings.catch_warnings(record=True) as caught, owned() as prefix:
+            warnings.simplefilter("always", ResourceWarning)
+            count, nbytes, _, _, _ = transfer(lambda: by_descriptor(prefix), lambda: ROWS, 3)
+            gc.collect()
+            left = [name for name in os.listdir(SHM) if name.startswith(prefix)]
+        self.assertEqual((count, nbytes), (3 * len(ROWS), 3 * sum(map(len, ROWS))))
+        self.assertEqual(left, [])  # each segment was deleted once read
+        self.assertEqual([w.message for w in caught if w.category is ResourceWarning], [])

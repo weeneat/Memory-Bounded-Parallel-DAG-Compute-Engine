@@ -654,6 +654,26 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     It covers why the fork context matters (checked: the default context leaves `sem.mp-*` names and
     starts a resource tracker), why `join_thread()` is needed before `os._exit`, the `ResourceWarning`
     fix, and the eight seeded bugs.
+68. **Send rows by descriptor, and run the transfer benchmark.** `by_descriptor(prefix)` completes the
+    comparison:
+    - the producer writes each pass into its own segment with `BlockWriter`;
+    - it sends the segment's name and block descriptors through a socket pair;
+    - the coordinator reads every block with `read_block` and deletes each segment once read.
+
+    `python3 -m bench.transfer` runs both methods on 100 MiB (7 runs) and 500 MiB (3 runs),
+    interleaved, inside `owned()`. It prints medians and spreads of wall time and of CPU time.
+
+    Decision: one segment per 100 MiB pass, deleted by the consumer, as a reducer's coordinator would
+    delete a map output it has read. Rejected: writing all passes before reading any, which would
+    hold 500 MiB in `/dev/shm` and serialize the two processes completely.
+
+    Verified: 38 tests pass with no `ResourceWarning`, and no segment is left. The new test sends three
+    passes and checks the counts. All six seeded bugs are caught:
+    - a segment not deleted;
+    - one segment name for every pass;
+    - the last block skipped;
+    - either socket left open;
+    - no end marker.
 
 ## Benchmarks
 

@@ -5,9 +5,13 @@ import multiprocessing
 import os
 import resource
 import socket
+import statistics
 import time
 
-from dagrun.shm import BLOCK
+from bench.harness import MiB, machine_state, make_log
+from dagrun.ipc import Receiver, send
+from dagrun.segments import owned
+from dagrun.shm import BLOCK, SHM, BlockWriter, read_block
 
 
 def cpu():
@@ -85,3 +89,47 @@ def by_queue():
 
     return produce, consume
 
+
+
+def by_descriptor(prefix):
+    """Write each pass into a /dev/shm segment, and send its blocks' descriptors through a socket pair."""
+    ours, theirs = socket.socketpair()
+
+    def produce(rows, passes):
+        for i in range(passes):
+            writer = BlockWriter(f"{prefix}transfer{i}")
+            for row in rows:
+                writer.write(row)
+            send(theirs, (writer.name, writer.close()))
+        send(theirs, None)
+
+    def consume():  # read every block, deleting each segment once read, as a reducer's coordinator would
+        theirs.close()  # the producer has its own copy
+        receiver, count = Receiver(ours), 0
+        with ours:
+            while True:
+                for message in receiver.receive():
+                    if message is None:
+                        return count
+                    for block in message[1]:
+                        count += len(read_block(block))
+                    os.unlink(os.path.join(SHM, message[0]))
+
+    return produce, consume
+
+
+if __name__ == "__main__":
+    LOG = "work/access-256MiB-seed7.csv"
+    make_log(LOG, 256 * MiB)
+    load = lambda: open(LOG, "rb").read(100 * MiB).rpartition(b"\n")[0].split(b"\n")  # whole rows
+    print(machine_state())
+    with owned() as prefix:
+        methods = {"descriptor": lambda: by_descriptor(prefix), "queue": by_queue}
+        for passes, reps in ((1, 7), (5, 3)):  # 100 MiB and 500 MiB, the methods interleaved
+            runs = [[transfer(method, load, passes) for method in methods.values()] for _ in range(reps)]
+            for name, results in zip(methods, zip(*runs)):  # each method's runs: medians and spreads
+                count, nbytes, wall, producer, consumer = map(statistics.median, zip(*results))
+                walls, cpus = sorted(r[2] for r in results), sorted(r[3] + r[4] for r in results)
+                print(f"{name:10} {nbytes / MiB:.1f} MiB, {count:,} rows: wall {wall:.3f} s [{walls[0]:.3f}-"
+                      f"{walls[-1]:.3f}], {nbytes / MiB / wall:.1f} MiB/s; CPU {producer:.3f} s producer + "
+                      f"{consumer:.3f} s consumer [{cpus[0]:.3f}-{cpus[-1]:.3f} s in all]")
