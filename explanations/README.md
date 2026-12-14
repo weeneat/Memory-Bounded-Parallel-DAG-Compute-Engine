@@ -26,8 +26,8 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 11 | `6946f85` | Receive frames into a reused buffer | [006](006-reused-receive-buffer.md) |
 | 12 | `f2c97b8` | Record the perf of the reused receive buffer | [006](006-reused-receive-buffer.md); perf 004 |
 | 13 | `7f4a4c7` | Fork workers that answer tasks over socket pairs | [007](007-forked-workers.md) |
-| 14 | `fef1125` | Benchmark a forked worker's life against bare forks | 008, being written |
-| 15 | `deb057a` | Record the perf of forked workers | 008, being written; perf 005 |
+| 14 | `fef1125` | Benchmark a forked worker's life against bare forks | [008](008-worker-benchmarks.md) |
+| 15 | `deb057a` | Record the perf of forked workers | [008](008-worker-benchmarks.md); perf 005 |
 | 16 | `736bf29` | Keep working after each commit | PROGRESS entry 16 |
 | 17 | `9ffd0c2` | Run tasks on a pool of forked workers | 009, being written |
 | 18 | `6535aaf` | Benchmark the pool on tiny and CPU-bound tasks | 010, being written |
@@ -40,3 +40,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 25 | `c7e97e1` | Explain framed messages | PROGRESS entry 25 |
 | 26 | `05803fd` | Explain the round-trip benchmarks | PROGRESS entry 26 |
 | 27 | `992b0e5` | Explain the reused receive buffer | PROGRESS entry 27 |
+| 28 | `6c7591d` | Explain forked workers | PROGRESS entry 28 |

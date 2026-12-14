@@ -204,6 +204,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     `start_worker(lambda n: 10 // n)` and three tasks to exit code 0: fork and copy-on-write, why each
     socket end must be closed, `os._exit`, zombies and `pidfd_open`, and the five seeded bugs. 006 now
     runs its `strace` example from `work/`.
+29. **Explain the worker benchmarks.** `explanations/008-worker-benchmarks.md` walks through commits 14
+    and 15: one `life_ours()` on one core, fault counting with `RUSAGE_CHILDREN`, `bench/fork_limits.c`
+    and its 0.062 µs per resident page. It also covers where 826 µs goes against 511 µs for a bare
+    fork and 198.5 µs ideal. Its `strace` example was run and shows `getrandom` and `/proc/self/stat`.
 
 ## Benchmarks
 
