@@ -937,6 +937,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Verified: 43 tests pass. Both seeded bugs are caught: the check removed (the survivor of commit
     79), and the descriptor recorded before the write.
+88. **Explain the short-write test.** `explanations/034-short-write-test.md` traces `write([b"abc"])`
+    with the stub in place.
+    - The 13-byte block passes the size check.
+    - The stub, called with `(3, the block, 0)`, reports 3 bytes.
+    - `put` raises before recording a descriptor, and the segment stays 0 bytes long.
+
+    It covers patching where a name is looked up, and why a stub beats filling `/dev/shm` or lowering
+    `RLIMIT_FSIZE`.
 
 ## Benchmarks
 
