@@ -340,6 +340,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     37 before, with no generic lookup left. The spread between processes fell from 5.3% to 1.9%.
     Decision: move on to the reader; the last 19–20 ns a row are the method call itself. Perf:
     [010](perf/010-faster-block-write.md).
+46. **Explain binding `pack` once.** `explanations/017-bound-pack.md` traces commit 44's `write()`
+    on the log's first row through all 27 instructions, with the stack after each group. It shows
+    why the local and `self.pending` stay one object, and why `HEADER.pack` was slow. Compiling the
+    same call on this machine's CPython 3.10.12, 3.12.3 and 3.14.4 shows that 3.12 and 3.14 drop
+    the method-call form for an imported name, and 3.10 does not.
 
 ## Benchmarks
 

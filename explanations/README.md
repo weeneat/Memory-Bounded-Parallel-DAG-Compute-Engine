@@ -55,3 +55,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 40 | `f59cbbe` | Benchmark the block writer | [015](015-writer-benchmark.md) |
 | 41 | `b15017d` | Explain the writer benchmark | PROGRESS entry 41 |
 | 42 | `ffb8b62` | Record the perf of the block writer | `bench/shm_write.c`: [016](016-c-block-writer.md); perf 009 |
+| 43 | `4dd55e1` | Explain the C block writer | PROGRESS entry 43 |
+| 44 | `a038f44` | Bind the block header's pack once | [017](017-bound-pack.md) |
+| 45 | `d44abc5` | Record the perf of the faster write | PROGRESS entry 45; perf 010 |
