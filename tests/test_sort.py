@@ -1,9 +1,17 @@
 import os
+import pathlib
+import re
 import tempfile
 import unittest
+from unittest import mock
 
-from dagrun.sort import map_task, reduce_task, run, sample_bounds
+from dagrun.scheduler import TaskFailed
+from dagrun.sort import external_sort, map_task, reduce_task, run, sample_bounds
 from dagrun.splits import split_ranges
+
+
+def fail(paths, part):  # at module level, so that a task can name it for a worker to look up
+    raise OSError(f"no space left for {part}")
 
 
 class SortTasksTest(unittest.TestCase):
@@ -39,5 +47,30 @@ class SortTasksTest(unittest.TestCase):
         parts = [os.path.join(self.dir, f"part{p}") for p in range(4)]
         for p, part in enumerate(parts):
             reduce_task([path for q, path, _ in runs if q == p], part)
-        output = b"".join(open(part, "rb").read() for part in parts)
+        output = b"".join(pathlib.Path(part).read_bytes() for part in parts)
         self.assertEqual(output, b"".join(line + b"\n" for line in sorted(self.lines)))
+
+    def test_the_job_sorts_every_line_on_workers_and_keeps_no_runs(self):
+        out, expected = os.path.join(self.dir, "out"), b"".join(line + b"\n" for line in sorted(self.lines))
+        stats = external_sort(self.path, out, 3, budget=100_000)
+        self.assertEqual(pathlib.Path(out).read_bytes(), expected)
+        self.assertEqual(stats["runs"], 3 * 4 * 3)  # per task, a spill for each of its 4 blocks, in 3 ranges
+        self.assertGreater(stats["spilled"], len(expected) // 10)  # every line, compressed under tenfold
+        self.assertTrue(0 < len(stats["peaks"]) <= 3 and os.getpid() not in stats["peaks"])
+        self.assertTrue(all(peak > 10 << 20 for peak in stats["peaks"].values()))
+        self.assertRaises(ChildProcessError, os.waitpid, -1, os.WNOHANG)  # every worker was reaped
+        self.assertEqual(sorted(os.listdir(self.dir)), ["input", "out"])  # the spill directory is gone
+        self.assertRaises(FileExistsError, external_sort, self.path, out, 3)
+        self.assertEqual(pathlib.Path(out).read_bytes(), expected)  # never overwritten
+
+    def test_a_failed_job_leaves_neither_output_nor_runs(self):
+        out, spill = os.path.join(self.dir, "out"), os.path.join(self.dir, "spill")
+        os.mkdir(spill)
+        for spill_dir, where in ((None, self.dir), (spill, spill)):  # by default, beside out
+            with mock.patch("dagrun.sort.reduce_task", fail):  # fails once the map tasks have written runs
+                with self.assertRaisesRegex(TaskFailed, re.escape(f"for {where}/dagrun-spill-")):
+                    external_sort(self.path, out, 3, budget=100_000, spill_dir=spill_dir)
+            self.assertEqual((sorted(os.listdir(self.dir)), os.listdir(spill)), (["input", "spill"], []))
+        with mock.patch("dagrun.sort.sample_bounds", side_effect=KeyboardInterrupt):  # as Ctrl-C would
+            self.assertRaises(KeyboardInterrupt, external_sort, self.path, out, 3)
+        self.assertEqual(sorted(os.listdir(self.dir)), ["input", "spill"])

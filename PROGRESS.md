@@ -1129,6 +1129,27 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      It covers why `pread` samples and how they are biased, why lines are sorted without their newlines,
      and how functions travel to workers as pickled names. It also shows that a forked worker's
      `ru_maxrss` starts from its own pages, not its parent's 214,808 KiB peak.
+104. **Run the external sort as a job.** `external_sort` in `dagrun/sort.py`:
+     - creates `out` with `O_EXCL` and samples the bounds;
+     - forks a pool with the cap, runs one map task per worker, then one reduce task per range;
+     - appends the parts to `out` with `os.sendfile`;
+     - returns the run count, the spilled bytes and each worker's peak RSS.
+
+     **Cleanup.** The runs go in a temporary directory, by default beside `out`. The workers are reaped
+     before it is removed. Any failure, Ctrl-C included, also removes `out`.
+
+     **Decisions:**
+     - Spill beside the output by default. Rejected: `/tmp`, which is tmpfs here, so the runs would sit
+       in RAM.
+     - Concatenate with `sendfile`. Rejected: `copy_file_range`, which fails with `EXDEV` from tmpfs to
+       ext4 here; and reduce tasks writing into `out` at offsets, which needs each range's size
+       beforehand.
+
+     **Verified:** 55 tests pass. 16 of 18 seeded bugs are caught. The two survivors cannot show here:
+     - the order of the runs, since equal whole lines are equal bytes;
+     - `min` for `max` over a worker's peaks, since those only grow.
+
+     The check of the budget against the cap comes next.
 
 ## Benchmarks
 

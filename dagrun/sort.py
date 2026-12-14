@@ -1,11 +1,14 @@
-"""The external sort's tasks: sample range bounds, spill sorted runs from map tasks, merge each range."""
+"""The external sort: sample range bounds, spill sorted runs from map tasks, merge each range."""
 
+import contextlib
 import os
 import random
 import resource
+import tempfile
 
+from dagrun.scheduler import Pool
 from dagrun.shuffle import SpillBuffer, merge_runs, write_lines
-from dagrun.splits import read_blocks
+from dagrun.splits import read_blocks, split_ranges
 
 SAMPLE = 4096  # bytes read at each sampled offset, enough to hold the line that starts after it
 
@@ -48,3 +51,37 @@ def run(task):
     """Call a (function, args) task, returning its result with this worker's pid and peak RSS in bytes."""
     function, args = task
     return function(*args), os.getpid(), resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+
+
+def external_sort(path, out, workers, *, budget=64 << 20, cap=None, spill_dir=None):
+    """Sort path's lines into the new file out on forked workers, as LC_ALL=C sort would.
+
+    Each map task spills past 80% of budget bytes, and cap limits each worker's address space. The runs
+    go to a directory made in spill_dir, or else beside out, and removed however the job ends. Returns
+    the number of runs, the bytes spilled and each worker's peak RSS, by pid.
+    """
+    spill_dir = spill_dir or os.path.dirname(os.path.abspath(out))  # a disk, unlike /tmp here
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # fail now, not after sorting
+    try:
+        with tempfile.TemporaryDirectory(prefix="dagrun-spill-", dir=spill_dir) as spill:
+            bounds = sample_bounds(path, workers)
+            with contextlib.closing(Pool(run, workers, cap)) as pool:  # reaped before their runs go
+                maps = pool.map([(map_task, (path, start, end, f"{spill}/m{i}", budget, bounds))
+                                 for i, (start, end) in enumerate(split_ranges(path, workers))])
+                runs = [entry for result, _, _ in maps for entry in result]  # by map task, then by spill
+                parts = [f"{spill}/part{p}" for p in range(len(bounds) + 1)]
+                reduces = pool.map([(reduce_task, ([name for q, name, _ in runs if q == p], part))
+                                    for p, part in enumerate(parts)])
+            for part in parts:  # the kernel appends each part to out, with no copy through Python
+                with open(part, "rb") as f:
+                    while os.sendfile(fd, f.fileno(), None, 1 << 30):  # None: from f's position, moving it
+                        pass
+    except BaseException:  # Ctrl-C too: leave no partial output
+        os.unlink(out)
+        raise
+    finally:
+        os.close(fd)
+    peaks = {}
+    for _, pid, peak in maps + reduces:  # a worker's peak is the largest it reported
+        peaks[pid] = max(peaks.get(pid, 0), peak)
+    return {"runs": len(runs), "spilled": sum(size for _, _, size in runs), "peaks": peaks}
