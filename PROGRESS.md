@@ -1619,6 +1619,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **`stages` on a 20,001-node chain fell from 70.5–71.0 ms to 37.9 ms,** 1.87×. That is about
        `order` alone; the walk is left at about 66 ns a node.
      - **The reference job is unchanged,** at 16.1–16.4 µs.
+162. **Explain the linear walk.** `explanations/059-linear-walk.md` traces both walks on a four-node chain,
+     counting the pointers `insert(0, …)` moves. It covers:
+     - a CPython list's pointer array, `memmove` on insert, and amortized `append` from its spare room;
+     - in-place `reverse`;
+     - why the speed is checked by a perf record rather than a test.
 
 ## Benchmarks
 
