@@ -1019,6 +1019,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     keeps that, and the script now drains inside a function.
 
     Résumé: unchanged.
+94. **Explain the end marker.** `explanations/036-end-marker.md` traces the three-row run, now 101
+    bytes with `00 00 00 00` at the end, and the test's four cuts:
+    - inside and at the marker, which raise `EOFError`;
+    - inside the last block, which raises `zlib.error`;
+    - at an inner block boundary, which raises `EOFError`.
+
+    It covers why no block can have length 0 (zlib's smallest output is 8 bytes), why `:=` needs its
+    parentheses, and why the cuts must shrink the file in order. A run cut and then extended with zeros
+    still reads as shorter, and the engine never grows a run.
 
 ## Benchmarks
 

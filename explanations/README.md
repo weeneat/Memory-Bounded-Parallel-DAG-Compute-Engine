@@ -104,3 +104,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 89 | `7fc65ac` | Write and read sorted runs | [035](035-runs.md) |
 | 90 | `8e2b1f9` | Record the runs' speed | PROGRESS entry 90 |
 | 91 | `327dd71` | Explain the runs | PROGRESS entry 91 |
+| 92 | `85c2fda` | End each run with a zero length | [036](036-end-marker.md) |
+| 93 | `241bd8d` | Record the end marker's cost | PROGRESS entry 93 |
