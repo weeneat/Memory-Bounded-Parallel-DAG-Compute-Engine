@@ -16,8 +16,10 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
     loop) by moving per-line Python work into per-block work;
   - coordinator–worker round trips became 1.7× faster (26.5 → 15.3 µs) after `strace` showed glibc
     mapping and unmapping a 256 KiB buffer on every `recv()`;
-  - shared-memory record writes became 1.4× faster (239 → 175 ns a row) after specialized bytecode
-    showed CPython 3.12+ compiling calls on an imported name without its method-call fast path.
+  - shared-memory record blocks became 3.5–3.6× faster to write and 5.7–5.8× faster to read
+    (183–185 → 51–53 and 171–172 → 30 ns a row): specialized bytecode showed 30 instructions per
+    row, so marshal's C code now packs and parses whole blocks. The blocks are cut by a guess-and-step
+    search that looks up 3.5 rows in each block of 1,255.
 - Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
   pickle frames, and caps each worker's address space with `RLIMIT_AS`, so that an allocation past the
   cap becomes a reported task failure: four workers run CPU-bound tasks 3.6–3.8× faster than one
@@ -830,6 +832,20 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     caught. The survivor removes the check for a short `pwrite`, which no test provokes. On tmpfs a
     write comes up short only when `/dev/shm` fills during it. A later commit can patch `os.pwrite` to
     test it.
+80. **Record the whole-list writer.** `perf/018-whole-lists.md` measures `9ac3414`.
+    - Writing takes 110.8–111.9 ms, 2.62–2.64× faster than `b3f5872`'s writer in the same process.
+      That is the practical, since slicing each block once gains nothing, and 2.16–2.19× the C ideal.
+    - The 51 ns a row splits into `cuts` 20, the second slice 2, `marshal.dumps` 15 and the kernel 14.
+    - Against `ebd4160` in one process, writing is 3.5–3.6× faster and reading 5.7–5.8×. These
+      replace the résumé's 239 → 175 ns a row.
+    - The descriptor transfer now takes 0.180 s at 97.9 MiB and 0.616–0.621 s at 489.6 MiB, at 1.06×
+      and 1.01× the `pread` prototype. It beats the committed queue: 1.28–1.29× and 1.96–2.01× on wall
+      time, and 1.80–1.85× on CPU.
+    - Against a queue cut the same way, the 97.9 MiB wall times tie, so `bench/transfer.py`'s queue
+      gets those cuts before milestone 2's result is recorded.
+
+    The README's benchmark list now describes `bench.shm` as it has been since commit 71, and adds
+    `bench.transfer`.
 
 ## Benchmarks
 
@@ -868,3 +884,6 @@ quiet-host values are the rows marked "quiet".
 | `594c24b` | Pack the 2,176,388 log rows into marshalled blocks, then read them back, one core | 299.1–300.4 ms and 66.9–67.5 ms; 1.34× and 5.53–5.54× `ebd4160` in the same process | 51.2 ms and 18.9 ms | 115.9–116.0 ms and 53.8–55.7 ms | [016](perf/016-marshal-blocks.md) |
 | `594c24b` | Move 97.9 MiB of log rows by descriptor, CPUs 2 and 3; queue alongside | 0.365–0.379 s, CPU 0.36–0.38 s; queue 0.232–0.235 s | 76.2 ms | 0.172 s | [016](perf/016-marshal-blocks.md) |
 | `b3f5872` | Cut the 2,176,388 log rows into 1,734 blocks with `cuts`, CPU 3 | 43.6–45.0 ms, 3.0–3.1× a loop over every row | 11.5 ms (est.) | 25.9–27.1 ms | [017](perf/017-cuts.md) |
+| `9ac3414` | Pack the 2,176,388 log rows into blocks as whole lists, one core | 110.8–111.9 ms; 2.62–2.64× `b3f5872`, 3.5–3.6× `ebd4160` in the same process | 51.2 ms | 111.1–111.2 ms | [018](perf/018-whole-lists.md) |
+| `9ac3414` | Move 97.9 MiB of log rows by descriptor, CPUs 2 and 3; queue alongside | 0.180 s, CPU 0.18 s; queue 0.230–0.233 s, CPU 0.33 s | 76.2 ms | 0.169 s | [018](perf/018-whole-lists.md) |
+| `9ac3414` | The same five times, 489.6 MiB | 0.616–0.621 s, CPU 0.96 s; queue 1.217–1.238 s, CPU 1.73–1.75 s | 281.0 ms | 0.605 s | [018](perf/018-whole-lists.md) |

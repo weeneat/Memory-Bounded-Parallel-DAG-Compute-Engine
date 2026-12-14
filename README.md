@@ -53,7 +53,8 @@ gcc -O2 -o work/fork_limits bench/fork_limits.c && taskset -c 2 work/fork_limits
 gcc -O2 -o work/unix_limits bench/unix_limits.c && work/unix_limits   # the same in C, for the ideal
 taskset -c 1-5 python3 -m bench.wordcount   # the word count with 1, 2 and 4 workers
 gcc -O2 -o work/wordcount bench/wordcount.c && taskset -c 3 work/wordcount work/text-256MiB-seed7.txt   # in C
-taskset -c 3 python3 -m bench.shm   # BlockWriter and read_block, each against the fastest equivalent CPython
+taskset -c 3 python3 -m bench.shm   # BlockWriter and read_block on 100 MiB of log rows
+taskset -c 2,3 python3 -m bench.transfer   # 100 and 500 MiB from a forked producer: descriptors and a Queue
 gcc -O2 -o work/shm_write bench/shm_write.c && taskset -c 3 work/shm_write work/access-256MiB-seed7.csv 104857600
 gcc -O2 -o work/shm_read bench/shm_read.c && taskset -c 3 work/shm_read work/access-256MiB-seed7.csv 104857600
 ```
