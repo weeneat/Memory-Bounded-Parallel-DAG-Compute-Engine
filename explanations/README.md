@@ -130,3 +130,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 115 | `5664a8f` | Explain runs of pairs | PROGRESS entry 115 |
 | 116 | `e812b46` | Fold partials by key on the map side | [044](044-combine-buffer.md) |
 | 117 | `ec26c13` | Explain the combiner's fold | PROGRESS entry 117 |
+| 118 | `24a2ede` | Charge each combiner entry against a budget | [045](045-combine-charge.md) |

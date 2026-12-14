@@ -1278,6 +1278,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      Verified: 61 tests pass and all 9 seeded bugs are caught. Under `tracemalloc`, an 8 MiB buffer
      of 100,000 keys peaks at 5.68 MB.
+119. **Explain the combiner's charge.** `explanations/045-combine-charge.md` traces a budget of two keys
+     through a spill. It covers:
+     - how `ENTRY` was measured, resetting `VmHWM` through `/proc/self/clear_refs`;
+     - what an entry holds;
+     - why the charge is fixed rather than read from `/proc`;
+     - why folds charge nothing.
 
 ## Benchmarks
 
