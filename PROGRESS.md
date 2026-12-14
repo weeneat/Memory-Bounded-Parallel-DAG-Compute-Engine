@@ -1269,6 +1269,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - why `bound` overestimates.
 
      Record 029 waits for a quiet host: calibre's conversions held 3.5 GB.
+118. **Charge each combiner entry.** `CombineBuffer` takes a budget.
+     - **A new key costs its length plus `ENTRY`,** 170 bytes. A fold costs nothing, since it only
+       replaces a partial.
+     - **A new key that would pass 80% of the budget spills the buffer first.**
+     - **`ENTRY` was measured in fresh processes:** 100,000–2,000,000 keys peaked at 148.1–168.4 bytes
+       beyond the key.
+
+     Verified: 61 tests pass and all 9 seeded bugs are caught. Under `tracemalloc`, an 8 MiB buffer
+     of 100,000 keys peaks at 5.68 MB.
 
 ## Benchmarks
 

@@ -4,6 +4,10 @@ import zlib
 
 from dagrun.shuffle import write_run
 
+# What a held entry costs beyond its key's length, measured at 148-168 bytes for 0.1-2 million keys: its
+# dict slot, the key's object header, a float or an int below 2**60, and 28-36 bytes while it spills
+ENTRY = 170
+
 
 def bound(pair):
     """At least a pair's marshalled length less PREFIX, if its partial is a float or an int below 2**60."""
@@ -12,20 +16,23 @@ def bound(pair):
 
 class CombineBuffer:
     """A map task's partials by key, folded as pairs arrive by an associative and commutative fold, such
-    as operator.add, min or max."""
+    as operator.add, min or max, and spilled before they pass 80% of budget bytes."""
 
-    def __init__(self, prefix, partitions, fold):
-        self.prefix, self.partitions, self.fold = prefix, partitions, fold
-        self.entries, self.runs = {}, []  # runs: (partition, path, size), in spill order
+    def __init__(self, prefix, budget, partitions, fold):
+        self.prefix, self.limit, self.partitions, self.fold = prefix, budget * 4 // 5, partitions, fold
+        self.entries, self.held, self.runs = {}, 0, []  # runs: (partition, path, size), in spill order
 
     def extend(self, pairs):
-        """Fold each (key, value) into its key's partial."""
+        """Fold each (key, value) into its partial, first spilling if a new key would pass the limit."""
         entries, fold = self.entries, self.fold
         for key, value in pairs:
-            if key in entries:
+            if key in entries:  # a fold replaces a partial, so it charges nothing
                 entries[key] = fold(entries[key], value)
                 continue
+            if self.held + len(key) + ENTRY > self.limit and entries:
+                self.spill()  # it clears entries in place, so the local name still holds the buffer
             entries[key] = value
+            self.held += len(key) + ENTRY
 
     def spill(self):
         """Write the partials, sorted by key, as one run per hash partition, and drop them. A map task
@@ -39,3 +46,4 @@ class CombineBuffer:
                 path = f"{self.prefix}-{len(self.runs)}"
                 self.runs.append((partition, path, write_run(path, [(k, entries[k]) for k in keys], bound)))
         entries.clear()
+        self.held = 0
