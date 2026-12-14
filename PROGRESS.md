@@ -1389,6 +1389,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        parent's address space, and `exec` records that space's high-water mark. So `pipeline`'s peak
        has the bench process's peak, about 20 MiB, as a floor.
      - **Forked workers carry no such floor:** `fork` resets the copy's mark.
+133. **Measure the combiner's charge (record 030).** `24a2ede` was measured against `e812b46`, in
+     alternating processes on CPU 3.
+     - **Folds:** the charge costs nothing measurable, 0.9–1.8 ns a pair, inside the spread.
+     - **New keys:** each costs 88.8–95.2 ns more. That is 23 instructions, two `len` calls and three
+       new ints.
+     - **Memory:** with 2,000,000 distinct keys into budgets of 8–64 MiB, the peak stayed at
+       79.1–81.7% of the budget.
+
+     Decision: keep `self.held`. Rejected: locals for `held`, `limit` and `ENTRY`, which save about
+     20 ns a new key, 1.5–2% of a key's cost with its spills.
 
 ## Benchmarks
 
@@ -1443,3 +1453,4 @@ quiet-host values are the rows marked "quiet".
 | `f657291` | `bench.sort`: `external_sort` of the 2 GiB log, 4 workers capped at 128 MiB, CPUs 2–5 | 25.26–25.42 s (bench); 23.47–24.45 s (probe); 352 runs, 459,531,546 bytes; workers ≤ 66.9 MiB | 8.75–9.41 s (est.) | 24.39–24.48 s, `multiprocessing` | [027](perf/027-milestone-3-sort.md) |
 | `8efbe2e` | `write_run` of 1,000,000 sorted `(key, int)` pairs, and of record 020's 2,176,388 rows, CPU 3 | 185.2–186.0 ms, 3,517,062 bytes; rows 667.1–675.7 ms | 105.0–106.1 ms (est.); rows 502.2–506.1 ms (est.) | 183.4–184.3 ms, sizes first; rows 667.7–676.1 ms at `1cf9f59` | [028](perf/028-pair-runs.md) |
 | `e812b46` | `CombineBuffer.extend` over 2,176,388 log pairs of 300 keys; `spill` of 1,000,000 keys, CPU 3 | 239.4 ms [238.4–241.0]; spill 1,204.2 ms [1,195.7–1,219.0] | 37.7 ms (est.); spill 368.3 ms (est.) | 190.2 ms, `try`/`except`; spill 1,167.6 ms, one sort | [029](perf/029-combine-buffer.md) |
+| `24a2ede` | `CombineBuffer.extend` with the charge: 2,176,388 log pairs, and 1,000,000 new keys; peaks for 8–64 MiB budgets, CPU 3 | 237.7–248.1 ms; new keys 215.6–219.7 ms; peaks 79.1–81.7% of the budget | 37.7 ms (est.); ≥ 17.9 ms (est.) | 237.7–248.1 ms; 196.2–198.2 ms, locals | [030](perf/030-combine-charge.md) |
