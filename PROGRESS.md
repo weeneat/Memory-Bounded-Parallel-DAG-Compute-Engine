@@ -11,10 +11,13 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   round trips in C) and against the fastest equivalent CPython code, tracing each gap through
   bytecode, system calls and page faults; re-measured every record after finding that stuck
   background processes had halved single-core speed.
-- Profiled and fixed two hot paths: line input became 3.4–3.7× faster (106 → 29–32 ns a line, level
-  with CPython's fastest line loop) by moving per-line Python work into per-block work, and
-  coordinator–worker round trips 1.7× faster (26.5 → 15.3 µs) after `strace` showed glibc mapping and
-  unmapping a 256 KiB buffer on every `recv()`.
+- Profiled and fixed three hot paths:
+  - line input became 3.4–3.7× faster (106 → 29–32 ns a line, level with CPython's fastest line
+    loop) by moving per-line Python work into per-block work;
+  - coordinator–worker round trips became 1.7× faster (26.5 → 15.3 µs) after `strace` showed glibc
+    mapping and unmapping a 256 KiB buffer on every `recv()`;
+  - shared-memory record writes became 1.4× faster (239 → 175 ns a row) after specialized bytecode
+    showed CPython 3.12+ compiling calls on an imported name without its method-call fast path.
 - Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
   pickle frames: four workers run CPU-bound tasks 3.6–3.8× faster than one process, within 0–4% of
   free-running processes, and the tests catch 30 of 31 deliberately seeded bugs.
@@ -330,6 +333,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Verified: 22 tests pass. Five seeded bugs are caught, among them not reloading the local after
     `flush()` and copying the buffer instead of aliasing it.
+45. **Record the perf of the faster write.** The writer packs the 2,176,388 rows in 381.0–382.8 ms,
+    175 ns a row: 1.36–1.37× faster than record 009's runs. In eight fresh processes that ran both
+    versions side by side, it is 1.37–1.46× faster, median 1.40×. It is now 1.12–1.13× `one_loop`
+    and 7.5–7.6× the C ideal, which reran at 50.5 ms. A fitting row runs 27 instructions, against
+    37 before, with no generic lookup left. The spread between processes fell from 5.3% to 1.9%.
+    Decision: move on to the reader; the last 19–20 ns a row are the method call itself. Perf:
+    [010](perf/010-faster-block-write.md).
 
 ## Benchmarks
 
@@ -356,3 +366,4 @@ quiet-host values are the rows marked "quiet".
 | `7f4a4c7` | A worker's life, quiet | 826–831 µs | 199 µs (est.) | 590–591 µs | [007](perf/007-quiet-host.md) |
 | `c7cb421` | Count 41.4 M words of Zipf text with 1 and 4 workers | 4.86–4.96 s and 2.43–2.45 s, 1.85–1.96× one process | 717.6 and 297.0 ms | 4.50–4.81 s and 2.41–2.48 s | [008](perf/008-word-count.md) |
 | `7abdb39` | Pack 2,176,388 log rows, 100 MiB, into `/dev/shm` blocks on one core | 520.2–520.9 ms, 239 ns a row | 51.2 ms | 337.5–338.4 ms | [009](perf/009-block-writer.md) |
+| `a038f44` | The same, with `write()`'s lookups bound once | 381.0–382.8 ms, 175 ns a row; 1.40× `7abdb39` in the same process | 50.5 ms | 339.5–339.9 ms | [010](perf/010-faster-block-write.md) |
