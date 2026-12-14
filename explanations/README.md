@@ -60,3 +60,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 45 | `d44abc5` | Record the perf of the faster write | PROGRESS entry 45; perf 010 |
 | 46 | `8a91958` | Explain binding pack once | PROGRESS entry 46 |
 | 47 | `0f3739a` | Read one block by mapping only its pages | [018](018-block-reader.md) |
+| 48 | `ec46d2d` | Explain the block reader | PROGRESS entry 48 |
+| 49 | `929d0ea` | Benchmark the block reader | [019](019-reader-benchmark.md) |

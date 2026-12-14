@@ -377,6 +377,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
       objects.
 
     Verified: 24 tests pass.
+50. **Explain the reader benchmark.** `explanations/019-reader-benchmark.md` traces commit 49's
+    `pread_block` on one block under `strace`: three system calls against `read_block`'s seven, for
+    one extra copy. It explains why each block's rows are dropped: keeping all 2.2 million rows makes
+    about 46,000 page faults a call, because pymalloc returns its emptied 1 MiB arenas to the
+    kernel. It also shows why `pread_block` is the baseline.
 
 ## Benchmarks
 
