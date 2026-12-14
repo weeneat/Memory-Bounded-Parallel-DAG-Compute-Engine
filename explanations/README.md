@@ -62,3 +62,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 47 | `0f3739a` | Read one block by mapping only its pages | [018](018-block-reader.md) |
 | 48 | `ec46d2d` | Explain the block reader | PROGRESS entry 48 |
 | 49 | `929d0ea` | Benchmark the block reader | [019](019-reader-benchmark.md) |
+| 50 | `8d4de58` | Explain the reader benchmark | PROGRESS entry 50 |

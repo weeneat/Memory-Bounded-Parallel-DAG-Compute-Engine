@@ -42,6 +42,8 @@ kept about six CPUs busy, and records 001–005 used limits measured under that 
 | Word count in C, one core | 17.3 ns a word: 717.6 ms [704.8–720.5] for 256 MiB of Zipf text, 41,436,000 words, 43,327 distinct | `bench/wordcount.c` (`gcc -O2`) on CPU 3, 7 runs. Four copies at once, a quarter of the words each, take 297.0 ms [283.9–300.8] at 2.9 GHz |
 | Write into new `/dev/shm` pages, one core | 5.2 GB/s: 21.4 ms [21.0–23.0] for 1,701 `pwrite`s of 64 KiB, 111.5 MB. Deleting the segment then takes 7.0 ms, 0.26 µs a page | `bench/shm_write.c`, second pass, on CPU 3, 7 runs. Faster than first touch, since a fully written page is neither zeroed nor faulted |
 | Pack rows into 64 KiB blocks in C, one core | 23.5 ns a row: 51.2 ms [49.7–54.1] for 2,176,388 log rows of 47.2 bytes, creating and deleting the segment included; about 10.5 ns of it packing | `bench/shm_write.c`, first pass, on CPU 3, 7 runs. Packing is the total less the kernel's 21.4 + 7.0 ms (an estimate) |
+| Read 64 KiB `/dev/shm` blocks, one core | 6.8 µs a block with `pread`: 11.5–11.6 ms for 1,701 blocks, 111.4 MB, 9.6 GB/s. 6.9 µs to map one instead, read a byte of each page and unmap it: 11.7 ms | `bench/shm_read.c`, the passes that parse nothing, on CPU 3, 2 runs of 7. Each block's segment is opened and closed too, as `read_block` does |
+| Read and parse 64 KiB blocks in C, one core | 8.7–8.8 ns a row: 18.9–19.2 ms to `pread` the 1,701 blocks of 2,176,388 log rows and copy each record out, 3.4–3.5 ns of it parsing from cache. Mapped instead: 24.5–25.0 ms, with 5.9–6.1 ns of parsing, since the parse then reads the block from DRAM | `bench/shm_read.c`, the passes that copy records out, on CPU 3, 2 runs of 7. Parsing is a pass less the same pass without parsing (an estimate) |
 
 The memory rows came from this script, run from the repository root with `taskset -c 2` for the
 single-core lines (the forked children set their own CPUs):
@@ -111,6 +113,9 @@ for k in (1, 2, 4, 6, 12):   # k processes, each scanning a private 128 MiB copy
   the bare loop costs about 10 ns, since touching each object's reference count misses the caches.
 - `/dev/shm` takes 64 KiB blocks at 5.2 GB/s and frees them at 0.26 µs a page, so moving records
   through it costs the kernel about 13 ns per 47-byte row: the Python around it decides the speed.
+- Reading a 64 KiB block back costs the kernel about 7 µs, mapped or copied. A copy leaves the block in
+  L2 for the parse, while a mapped block is first read from DRAM by the parse, so copying with `pread`
+  wins in C. It wins in CPython too, where an mmap object's buffer calls also cost more (record 011).
 
 ## Pitfall met while measuring
 

@@ -104,10 +104,10 @@ page faults per call, with or without `mmap`:
 - **pymalloc gets that memory from the kernel in 1 MiB arenas.** `sys._debugmallocstats()` reports
   `1048576 bytes/arena`.
 - **It gives an arena back when the arena empties.** Once a call's list is dropped, its arenas go back
-  to the kernel, and the next call faults about 44,500 fresh pages in again, plus about 4,250 for the
+  to the kernel, and the next call faults about 42,500 fresh pages in again, plus about 4,250 for the
   17 MB list.
 
-At perf/000's 1.45 µs a first touch, that is about 65 ms of every call (an estimate), and none of it is
+At perf/000's 1.45 µs a first touch, that is about 66 ms of every call (an estimate), and none of it is
 the reader's cost. A reducer consumes a block's records and drops them, so its memory is reused.
 `read_all` does the same, and then the only faults left are `read_block`'s 1,701, one per mapped
 block. In the variant script, `pread_block` took none at all.
@@ -162,8 +162,9 @@ taskset -c 3 python3 work/shm_read_variants_0f3739a.py      # the table above
 - **It completes the benchmark for both halves.** `bench/shm.py` now times the writer and the reader,
   each against its fastest CPython equivalent.
 - **The perf record that follows** adds a C ideal for reading (`bench/shm_read.c`). It also explains
-  why mapping loses to copying here: the mapping costs about 10 µs a block, and slicing records out of
-  an `mmap` object is about 6% slower than slicing them out of `bytes`.
+  why mapping loses to copying here: the mapping costs about 10 µs a block, and parsing records out of
+  an `mmap` object is about 6% slower than out of `bytes`. Nearly all of that is in `unpack_from`; the
+  slicing costs the same.
 - **It is the first evidence on DESIGN.md's choice to map windows.** The choice still holds for capped
   workers. Whether a mapped window or a `pread` is the better way to read one belongs to the
   milestone's transfer benchmark against `multiprocessing.Queue`, where it can be judged end to end.
@@ -172,6 +173,6 @@ taskset -c 3 python3 work/shm_read_variants_0f3739a.py      # the table above
 
 `pread_block` copies each 64 KiB block once more than `read_block` does, yet it runs 9% faster.
 Use `work/shm-read-parse-0f3739a.txt`: mapping, touching and unmapping a block costs 9.9 µs; parsing
-1,280 records costs 196.7 µs from the mapping and 185.5 µs from a `bytes` copy. Roughly how much
+1,280 records costs 189.1 µs from the mapping and 177.4 µs from a `bytes` copy. Roughly how much
 time per block does the copy itself have to cost for `pread_block` to win? Is that plausible at
 perf/000's memcpy rate of 7.98 GB/s?

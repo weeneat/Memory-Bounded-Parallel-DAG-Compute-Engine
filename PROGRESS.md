@@ -382,6 +382,30 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     one extra copy. It explains why each block's rows are dropped: keeping all 2.2 million rows makes
     about 46,000 page faults a call, because pymalloc returns its emptied 1 MiB arenas to the
     kernel. It also shows why `pread_block` is the baseline.
+51. **Record the perf of the block reader.** `read_block` reads the 2,176,388 rows back from 1,701
+    blocks in 360.9–361.5 ms, 166 ns a row. That is 1.09–1.10× `pread_block`, the fastest CPython, and
+    19.1× `bench/shm_read.c`, the new ideal: 18.9 ms to `pread` every block and copy each record out.
+    Diagnosis:
+    - Parsing is 189 of a hot block's 199 µs. C parses a cached record in 3.4–3.5 ns; Python takes
+      139–148 ns.
+    - Mapping costs 6.0 µs a block more than `pread`, and parsing from the mapping 11.7 µs more:
+      together the 17.7–18.5 µs by which `read_block` trails.
+    - Of the 9.1 ns a record that a mapping adds to parsing, 6.7 ns are `unpack_from`. A `bytearray`,
+      which counts its views too, adds 1.3–1.7 ns, and a `memoryview` of the mapping adds nothing.
+      So the cost is in the mmap object's own buffer functions, in the separately loaded `mmap.so`.
+    - A record runs 24 specialized instructions; `BINARY_SLICE` has no specialized form.
+
+    Decision: keep mapping windows, as DESIGN.md specifies, until the milestone's transfer benchmark
+    judges mapping against `pread` end to end. If mapping stays, pass `trackfd=False` (2%). Rejected
+    for now: a block format with every length first, until the reduce side shows the parse matters.
+    - Walkthrough 019 corrected: a page count, a fault cost, slicing blamed for `unpack_from`'s cost,
+      and numbers since re-measured.
+    - The first C and buffer runs overlapped an `ssh-add` spinning on CPU 3; they were re-run after
+      it was stopped.
+    - perf/000 gains rows for reading blocks and parsing them in C.
+
+    Verified: 24 tests pass; every parsing pass of the C reader returns all 2,176,388 records. Perf:
+    [011](perf/011-block-reader.md).
 
 ## Benchmarks
 
@@ -409,3 +433,4 @@ quiet-host values are the rows marked "quiet".
 | `c7cb421` | Count 41.4 M words of Zipf text with 1 and 4 workers | 4.86–4.96 s and 2.43–2.45 s, 1.85–1.96× one process | 717.6 and 297.0 ms | 4.50–4.81 s and 2.41–2.48 s | [008](perf/008-word-count.md) |
 | `7abdb39` | Pack 2,176,388 log rows, 100 MiB, into `/dev/shm` blocks on one core | 520.2–520.9 ms, 239 ns a row | 51.2 ms | 337.5–338.4 ms | [009](perf/009-block-writer.md) |
 | `a038f44` | The same, with `write()`'s lookups bound once | 381.0–382.8 ms, 175 ns a row; 1.40× `7abdb39` in the same process | 50.5 ms | 339.5–339.9 ms | [010](perf/010-faster-block-write.md) |
+| `0f3739a` | Read those 1,701 blocks back, dropping each block's rows, on one core | 360.9–361.5 ms, 166 ns a row | 18.9 ms | 330.0–330.7 ms | [011](perf/011-block-reader.md) |
