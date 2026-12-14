@@ -918,6 +918,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Milestone 2 is done. DESIGN.md's step 4 now names the marshal format and gives each reduce
     partition blocks of its own. The résumé gains a bullet on the transport.
+86. **Explain the queue's cuts.** `explanations/033-queue-cuts.md` sends 10,004 distinct rows through
+    the queue method under `strace -f`. The trace shows:
+    - three 32-byte writes as glibc's `sem_open` creates the queue's semaphores in `/dev/shm`;
+    - the feeder thread writing each list as a 4-byte length and a pickle;
+    - the end marker as one 8-byte write.
+
+    It decodes the pickle opcode by opcode: 13 bytes for each 10-byte row, against marshal's 15. It
+    covers `put` handing lists to the feeder thread, `join_thread`, and the CPU that `RUSAGE_SELF`
+    counts across threads.
 
 ## Benchmarks
 

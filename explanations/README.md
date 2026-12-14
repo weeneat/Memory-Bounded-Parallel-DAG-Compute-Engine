@@ -96,3 +96,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 81 | `0ab7793` | Explain the whole-list writer | PROGRESS entry 81 |
 | 82 | `03fffc3` | Reap the producer when the consumer fails | [032](032-reap-the-producer.md) |
 | 83 | `61bbde0` | Explain the producer's reaping | PROGRESS entry 83 |
+| 84 | `2d8b6a7` | Cut the queue's lists like the blocks | [033](033-queue-cuts.md) |
+| 85 | `b947bfb` | Record milestone 2's transfer comparison | PROGRESS entry 85 |
