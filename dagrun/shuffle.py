@@ -26,7 +26,8 @@ OVERHEAD = 56
 # What a held pair costs beyond its key's and its value's own sizes: the pair, 64 bytes as allocated,
 # 8-byte slots in the held list, a partition's list and a sort's keys, and the allocator's rounding
 HELD = 96
-KEY = operator.itemgetter(0)
+KEY, VALUE = operator.itemgetter(0), operator.itemgetter(1)
+BATCH = 1024  # pairs charged at once, in C: the most by which a buffer can pass its limit
 
 
 def write_run(path, records, size=len):
@@ -121,13 +122,15 @@ class ShuffleBuffer:
         self.pairs, self.held, self.runs = [], 0, []  # runs: (partition, path, size), in spill order
 
     def extend(self, pairs):
-        """Hold each pair, first spilling if it would take the charge past the limit. A key or value is
-        charged its own size, not that of the objects it holds."""
-        for pair in pairs:
-            cost = getsizeof(pair[0]) + getsizeof(pair[1]) + HELD
+        """Hold pairs, charged in batches of BATCH, first spilling if a batch would take the charge past the
+        limit. A key or value is charged its own size, not that of the objects it holds."""
+        pairs = iter(pairs)  # islice below must resume where the last batch stopped, not restart
+        while batch := list(itertools.islice(pairs, BATCH)):
+            cost = sum(map(getsizeof, map(KEY, batch))) + sum(map(getsizeof, map(VALUE, batch)))
+            cost += HELD * len(batch)
             if self.held + cost > self.limit and self.pairs:
                 self.spill()
-            self.pairs.append(pair)
+            self.pairs += batch
             self.held += cost
 
     def spill(self):

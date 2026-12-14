@@ -1724,6 +1724,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - shallow `getsizeof`, and `tracemalloc` counting requested bytes;
      - `defaultdict`, the stable sort by `itemgetter(0)`, and the block-size guess;
      - why records that cross a shuffle must be marshallable.
+175. **Charge a shuffle buffer's pairs in batches.** `ShuffleBuffer.extend` now takes up to 1,024 pairs at a
+     time from its iterator. It charges each batch with C-level sums of `getsizeof` over `map(KEY, …)`
+     and `map(VALUE, …)`, tests the limit once per batch, and adds the batch with one `+=`.
+     - **The trade:** a batch can carry the buffer past its limit by one batch's charge, about 180 KB for
+       the reference job's pairs, inside the 20% the limit leaves free.
+     - **Rejected: hoisting attributes into locals in the per-pair loop.** It would keep the bytecode for
+       each pair that record 046 found to be the cost.
+     - **Verified:** 86 tests pass. A new test checks that one call with 2,500 pairs spills at batch
+       boundaries: 1,024, 1,024, then 452. All 6 seeded bugs are caught; a missing `iter()` makes `islice`
+       restart on a list and hang, caught by the tool's timeout.
 
 ## Benchmarks
 

@@ -151,13 +151,23 @@ class ShuffleBufferTest(unittest.TestCase):
         pairs = [(f"/api/items/{i * 7 % 300:03d}", -i) for i in range(10_000)]  # a key's values fall
         costs = {sys.getsizeof(key) + sys.getsizeof(value) + HELD for key, value in pairs}
         buffer = ShuffleBuffer(self.prefix, costs.pop() * 1_000 * 5 // 4, 4)  # holds 1,000 pairs
-        buffer.extend(pairs)
+        for i in range(0, len(pairs), 100):
+            buffer.extend(pairs[i:i + 100])  # one batch each
         buffer.spill()
         self.assertEqual((costs, len(buffer.runs)), (set(), 40))  # one cost for all; ten spills
         for n, (partition, path, size) in enumerate(buffer.runs):
             came = [pair for pair in pairs[n // 4 * 1_000:][:1_000] if place(pair[0], 4) == partition]
             self.assertEqual((partition, list(read_run(path)), size),
                              (n % 4, sorted(came, key=operator.itemgetter(0)), os.path.getsize(path)))
+
+    def test_one_call_charges_its_pairs_in_batches_and_spills_between_them(self):
+        pairs = [(f"/api/items/{i % 10}", 1_000 + i) for i in range(2_500)]
+        cost = sys.getsizeof(pairs[0][0]) + sys.getsizeof(pairs[0][1]) + HELD
+        buffer = ShuffleBuffer(self.prefix, cost * 1_000 * 5 // 4, 1)  # its limit holds 1,000 pairs
+        buffer.extend(iter(pairs))  # an iterator, as a stage gives: each batch resumes where one ended
+        buffer.spill()
+        self.assertEqual([list(read_run(path)) for _, path, _ in buffer.runs],
+                         [sorted(pairs[i:i + 1_024], key=operator.itemgetter(0)) for i in (0, 1_024, 2_048)])
 
     def test_the_charge_bounds_the_memory_the_buffer_holds_and_spills(self):
         tracemalloc.start()
