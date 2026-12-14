@@ -9,6 +9,7 @@ import tempfile
 from dagrun.scheduler import Pool
 from dagrun.shuffle import SpillBuffer, merge_runs, write_lines
 from dagrun.splits import read_blocks, split_ranges
+from dagrun.workers import vm_size
 
 SAMPLE = 4096  # bytes read at each sampled offset, enough to hold the line that starts after it
 
@@ -56,10 +57,13 @@ def run(task):
 def external_sort(path, out, workers, *, budget=64 << 20, cap=None, spill_dir=None):
     """Sort path's lines into the new file out on forked workers, as LC_ALL=C sort would.
 
-    Each map task spills past 80% of budget bytes, and cap limits each worker's address space. The runs
-    go to a directory made in spill_dir, or else beside out, and removed however the job ends. Returns
-    the number of runs, the bytes spilled and each worker's peak RSS, by pid.
+    Each map task spills past 80% of budget bytes. A forked worker starts with this process's address
+    space, so budget must fit in cap, the limit on each worker's, less that. The runs go to a directory
+    made in spill_dir, or else beside out, and removed however the job ends. Returns the number of runs,
+    the bytes spilled and each worker's peak RSS, by pid.
     """
+    if cap is not None and budget > cap - (mapped := vm_size()):  # checked before anything is made
+        raise ValueError(f"budget {budget:,} exceeds cap {cap:,} less the {mapped:,} bytes mapped here")
     spill_dir = spill_dir or os.path.dirname(os.path.abspath(out))  # a disk, unlike /tmp here
     fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # fail now, not after sorting
     try:

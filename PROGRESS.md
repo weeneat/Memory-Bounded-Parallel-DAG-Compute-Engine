@@ -1173,6 +1173,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        `prlimit64`, `wait4` before `sendfile`, and `unlinkat` through a descriptor.
 
      It explains the order of the cleanup, why `copy_file_range` was rejected, and each seeded bug.
+107. **Check the budget against the cap.** `external_sort` refuses a budget larger than the cap less the
+     coordinator's address space, before it creates anything. Each forked worker starts with that
+     address space. `vm_size` moves from `tests/test_workers.py` to `dagrun/workers.py` for this.
+
+     Rejected:
+     - checking in each worker against `getrlimit`, which fails only after forking;
+     - a fixed allowance for the baseline, which would drift as the coordinator imports more.
+
+     Verified: 56 tests pass, and all 7 seeded bugs are caught.
 
 ## Benchmarks
 

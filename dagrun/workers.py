@@ -8,6 +8,13 @@ import traceback
 from dagrun.ipc import Receiver, send
 
 
+def vm_size():
+    """Return the bytes of address space this process has mapped: what RLIMIT_AS limits, and what a
+    worker forked now starts with."""
+    with open("/proc/self/status") as f:
+        return next(int(line.split()[1]) * 1024 for line in f if line.startswith("VmSize:"))
+
+
 def start_worker(handler, inherited=(), cap=None):
     """Fork a worker that answers each (task_id, task) message with handler(task).
 

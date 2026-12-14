@@ -6,13 +6,7 @@ import unittest
 
 from dagrun.ipc import Receiver, send
 from dagrun.shm import SHM, BlockWriter, read_block
-from dagrun.workers import start_worker
-
-
-def vm_size():
-    """The bytes of address space this process has mapped: what RLIMIT_AS limits."""
-    with open("/proc/self/status") as f:
-        return next(int(line.split()[1]) * 1024 for line in f if line.startswith("VmSize:"))
+from dagrun.workers import start_worker, vm_size
 
 
 class WorkerTest(unittest.TestCase):

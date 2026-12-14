@@ -1,6 +1,7 @@
 import os
 import pathlib
 import re
+import resource
 import tempfile
 import unittest
 from unittest import mock
@@ -8,6 +9,12 @@ from unittest import mock
 from dagrun.scheduler import TaskFailed
 from dagrun.sort import external_sort, map_task, reduce_task, run, sample_bounds
 from dagrun.splits import split_ranges
+from dagrun.workers import vm_size
+
+
+def limit(task):  # the job's handler, reporting the worker's address-space cap in place of its peak RSS
+    result, pid, _ = run(task)
+    return result, pid, resource.getrlimit(resource.RLIMIT_AS)[0]
 
 
 def fail(paths, part):  # at module level, so that a task can name it for a worker to look up
@@ -74,3 +81,12 @@ class SortTasksTest(unittest.TestCase):
         with mock.patch("dagrun.sort.sample_bounds", side_effect=KeyboardInterrupt):  # as Ctrl-C would
             self.assertRaises(KeyboardInterrupt, external_sort, self.path, out, 3)
         self.assertEqual(sorted(os.listdir(self.dir)), ["input", "spill"])
+
+    def test_the_budget_must_fit_under_the_cap_less_what_the_coordinator_maps(self):
+        out, cap = os.path.join(self.dir, "out"), vm_size() + (64 << 20)
+        with self.assertRaisesRegex(ValueError, "exceeds cap"):
+            external_sort(self.path, out, 3, budget=(64 << 20) + 1, cap=cap)
+        self.assertEqual(os.listdir(self.dir), ["input"])  # refused before anything was made
+        with mock.patch("dagrun.sort.run", limit):
+            stats = external_sort(self.path, out, 3, budget=100_000, cap=cap)
+        self.assertEqual(set(stats["peaks"].values()), {cap})  # and the workers ran under the cap
