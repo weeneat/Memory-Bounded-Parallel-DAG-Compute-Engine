@@ -1444,6 +1444,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      variant would complicate it without changing record 032.
 
      All perf records owed for milestone 3's commits are now written.
+138. **Order a plan's operators.** Milestone 4 begins with `dagrun/dag.py`.
+     - **A `Node` is one operator,** with its arguments and the nodes it reads.
+     - **`order(sink)` walks the parents to find every node,** then has the standard library's
+       `graphlib.TopologicalSorter` put each node after its parents.
+     - **A cycle raises `ValueError`, naming the cycle,** such as
+       `cycle: map#3 -> map#1 -> filter#2 -> map#3`. Each node is followed by one that reads it.
+
+     Rejected: a hand-written depth-first search. `graphlib` does the same in the standard library,
+     iteratively, with no recursion limit. Verified: 70 tests pass, and all 5 seeded bugs are caught.
 
 ## Benchmarks
 
