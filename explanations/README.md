@@ -193,3 +193,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 178 | `e2814eb` | Sample a range shuffle's keys as runs spill | [065](065-range-sample.md) |
 | 179 | `171c772` | Measure the range sample | PROGRESS entry 179 |
 | 180 | `2d975b7` | Explain the range sample | PROGRESS entry 180 |
+| 181 | `f13c352` | Group and join a hash shuffle's runs | [066](066-group-join.md) |
+| 182 | `3a40516` | Measure grouping and joining | PROGRESS entry 182 |

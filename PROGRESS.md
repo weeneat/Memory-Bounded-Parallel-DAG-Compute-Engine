@@ -1793,6 +1793,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **The probe's first run held 348,218 row lists,** and each collection then cost 0.49 ms instead
        of 0.11.
      - **Decision:** none yet. The merge swap is the question already put to the user.
+183. **Explain grouping and joining.** `explanations/066-group-join.md` traces two map tasks' runs through
+     the merge, the groups and a join whose right side has a key the left lacks. Wrappers print each
+     group as the join pulls it. It covers:
+     - `heapq.merge`'s `[key, order, value, next]` entries and the tie rule they give;
+     - `groupby`'s shared iterator;
+     - the merge-join's skip loop;
+     - why both sides need the same partition count;
+     - why not a hash join.
 
 ## Benchmarks
 
