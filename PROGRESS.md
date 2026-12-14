@@ -1513,6 +1513,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - `operator.add`, and why `SUM`'s associativity and commutativity allow a map-side combiner;
      - `defaultdict`'s missing keys, and dict insertion order;
      - `functools.reduce` as a left fold, and how the tests check it without repeating the code.
+147. **Join two Datasets by key.** `a.join(b)` is an inner join of `(key, value)` records. It gives
+     `(key, (a's value, b's value))` for every pair with equal keys, and drops keys found on one side only.
+     - **Its node has two parents,** the first plan node with more than one.
+     - **Locally, it is a hash join:** index `b`'s values by key, then walk `a`.
+     - **A self-join works too.** `order` and `run_local` pass the same parent's output twice.
+
+     Rejected: a sort-merge join. It would order both sides first, and DESIGN asks only that a join cut a
+     stage. Verified: 75 tests pass, and all 5 seeded bugs are caught. The tests check against a
+     nested-loop join and a self-join's n² pairs.
 
 ## Benchmarks
 

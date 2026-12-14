@@ -87,3 +87,21 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(sorted(pairs.group_by_key().collect()), sorted(groups.items()))
         folded = [(path, ms[0] - sum(ms[1:])) for path, ms in groups.items()]  # (a - b) - c, not a - (b - c)
         self.assertEqual(sorted(pairs.group_by_key().reduce(operator.sub).collect()), sorted(folded))
+
+    def test_join_pairs_every_left_value_with_every_right_value_of_the_same_key(self):
+        rows = Dataset.read_csv(self.path, self.columns)
+        errors = rows.filter(lambda r: r.status.startswith("5")).map(lambda r: (r.path, r.status))
+        slow = rows.filter(lambda r: int(r.ms) > 80).map(lambda r: (r.path, int(r.ms)))
+        left, right = errors.collect(), slow.collect()
+        nested = [(lk, (lv, rv)) for lk, lv in left for rk, rv in right if lk == rk]  # every pair, compared
+        self.assertEqual(sorted(errors.join(slow).collect()), sorted(nested))
+        self.assertTrue(len(nested) > len(left) > len({k for k, _ in nested}) > 1)  # keys repeat; some drop
+
+    def test_a_dataset_joined_with_itself_pairs_each_key_s_values_with_each_other(self):
+        pairs = Dataset.read_csv(self.path, self.columns).filter(lambda r: r.ts.endswith("0Z")).map(
+            lambda r: (r.path, int(r.ms)))
+        counts = collections.Counter(k for k, _ in pairs.collect())
+        joined = pairs.join(pairs).collect()
+        self.assertEqual(sorted(counts.values()), [1, 1, 2, 3, 6, 7])
+        self.assertEqual(len(joined), sum(n * n for n in counts.values()))
+        self.assertTrue(all((k, (v, v)) in joined for k, v in pairs.collect()))

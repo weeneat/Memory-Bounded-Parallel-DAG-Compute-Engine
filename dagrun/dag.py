@@ -68,6 +68,11 @@ class Dataset:
         """Each (key, values) record as (key, its values folded by fn from the left)."""
         return self.then("reduce", fn=fn)
 
+    def join(self, other):
+        """An inner join of two Datasets of (key, value) records: (key, (this value, other's value)) for
+        every pair of records with equal keys. Keys found on one side only are dropped."""
+        return Dataset(Node("join", [self.node, other.node]))
+
     def collect(self):
         """Run the plan and return this Dataset's records as a list."""
         return run_local(self.node)
@@ -85,11 +90,19 @@ def group_local(node, records):
     return list(groups.items())
 
 
+def join_local(node, left, right):  # a hash join: index the right side's values by key, then walk the left
+    rights = collections.defaultdict(list)
+    for key, value in right:
+        rights[key].append(value)
+    return [(key, (value, other)) for key, value in left for other in rights.get(key, ())]
+
+
 LOCAL = {"read_csv": read_local,  # each operator over all of its input at once
          "map": lambda node, records: [node.args["fn"](record) for record in records],
          "filter": lambda node, records: [record for record in records if node.args["fn"](record)],
          "sort_by": lambda node, records: sorted(records, key=node.args["fn"]),
          "group_by_key": group_local,
+         "join": join_local,
          "reduce": lambda node, records: [(k, functools.reduce(node.args["fn"], vs)) for k, vs in records]}
 
 
