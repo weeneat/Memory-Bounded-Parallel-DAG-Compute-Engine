@@ -534,6 +534,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     Decision: keep both functions as they are. At the next change to `delete()`, build the prefix
     once and drop `os.path.join`. perf/000 gains a row for deleting `/dev/shm` files. Perf:
     [013](perf/013-segment-sweep.md).
+60. **Explain the segment sweep.** `explanations/023-segment-sweep.md` traces a sweep under `strace`: one
+    listing, a `kill(pid, 0)` per owner that answers `ESRCH` for the dead one, a second listing in
+    `delete`, then one `unlink` per segment. It explains:
+    - why the pattern takes `[0-9]{1,7}` and its final hyphen;
+    - the sticky bit behind `PermissionError`;
+    - why zombies and reused pids count as running, which keeps data rather than deleting it;
+    - the six seeded bugs.
 
 ## Benchmarks
 

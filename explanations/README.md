@@ -70,3 +70,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 55 | `aba09b9` | Explain the worker cap | PROGRESS entry 55 |
 | 56 | `3100771` | Test that a capped reader leaves a segment it cannot map whole | [022](022-capped-reader.md) |
 | 57 | `d6c5a78` | Explain the capped reader test | PROGRESS entry 57 |
+| 58 | `45d8f24` | Find and delete each coordinator's segments by name | [023](023-segment-sweep.md) |
+| 59 | `89dcdda` | Record the perf of the segment sweep | PROGRESS entry 59; perf 013 |
