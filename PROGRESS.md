@@ -1200,6 +1200,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
      It also covers why the check is necessary but not sufficient, and the mutation-tool bug found
      while seeding it. It corrects record 026: `VmSize` is the status file's 19th line, not its 18th.
+110. **Benchmark milestone 3's sort.** `bench/sort.py`:
+     - makes the seeded log, 2 GiB unless given a size in MiB;
+     - three times, sorts it with GNU sort, with a 256 MiB buffer, four threads and temporary files
+       under `work/`, then with `external_sort` on four workers capped at 128 MiB;
+     - compares their outputs' SHA-256s and prints wall time, peak RSS per worker, runs and spilled
+       bytes.
+
+     Decision: hash each output and delete it. Rejected: keeping a reference file and comparing with
+     `cmp`. The input, the output and the reference would be three 2 GiB files against 5.4 GiB of
+     free memory, so the input would fall out of the page cache between runs.
+
+     Verified: on a 64 MiB log, all three outputs matched GNU sort's.
 
 ## Benchmarks
 
