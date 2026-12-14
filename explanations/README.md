@@ -49,3 +49,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 34 | `27a97df` | Benchmark the word count on seeded Zipf text | [012](012-word-count-benchmark.md) |
 | 35 | `8eec3cf` | Explain the word-count benchmark | PROGRESS entry 35 |
 | 36 | `0480349` | Record the perf of the word count | `bench/wordcount.c`: [013](013-c-word-count.md); perf 008 |
+| 37 | `e73149a` | Explain the C word count | PROGRESS entry 37 |
+| 38 | `7abdb39` | Write records into /dev/shm blocks | [014](014-block-writer.md) |

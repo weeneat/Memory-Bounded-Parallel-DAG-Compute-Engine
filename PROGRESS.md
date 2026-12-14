@@ -278,6 +278,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     `/dev/shm`; all nine seeded bugs are caught. One, a buffer never emptied, was caught only by
     the 180 s timeout: each write rewrote the growing buffer, and the killed run left a 1.37 GB
     segment behind, which is why the milestone needs a startup sweep.
+39. **Explain the block writer.** `explanations/014-block-writer.md` traces commit 38 under `strace`:
+    three records make two `pwrite`s, of 19 bytes at offset 0 and 65,528 at offset 4,096, and a
+    69,624-byte file in 17 pages whose unwritten gap reads as zeros. It covers `O_EXCL`, `O_CLOEXEC`,
+    `pwrite`, Python's `%` with a negative left side, page-aligned `mmap` offsets, `bytearray`
+    growth, and the nine seeded bugs.
 
 ## Benchmarks
 
