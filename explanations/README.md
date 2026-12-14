@@ -113,3 +113,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 98 | `17ce72a` | Merge runs and write lines | [038](038-merge.md) |
 | 99 | `19b86ee` | Record the merge's speed | PROGRESS entry 99 |
 | 100 | `d60887d` | Explain the merge | PROGRESS entry 100 |
+| 101 | `ef75910` | Add the external sort's tasks | [039](039-sort-tasks.md) |
+| 102 | `8a8c3b5` | Record the sort tasks' speed | PROGRESS entry 102 |

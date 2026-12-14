@@ -1121,6 +1121,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **The sampled bounds balance the four parts** to within 3.5% of their mean.
 
      Résumé: unchanged.
+103. **Explain the sort's tasks.** `explanations/039-sort-tasks.md` traces eight lines:
+     - sampling at offsets 20, 9, 25 and 3, and the median bound `cherry`;
+     - two map tasks that keep an empty line and a last line without a newline;
+     - two reduce tasks whose parts join into the bytes `LC_ALL=C gnusort` prints.
+
+     It covers why `pread` samples and how they are biased, why lines are sorted without their newlines,
+     and how functions travel to workers as pickled names. It also shows that a forked worker's
+     `ru_maxrss` starts from its own pages, not its parent's 214,808 KiB peak.
 
 ## Benchmarks
 
