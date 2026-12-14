@@ -33,13 +33,15 @@ kept about six CPUs busy, and records 001–005 used limits measured under that 
 | DRAM read, all cores | 17.3, 17.7, 17.7, 18.9 GB/s with 1, 2, 4, 6 processes | forked processes, each scanning a private 128 MiB copy 5 times (below). 12 processes were not rerun, to stay within free memory |
 | Empty system call from Python | 0.110 µs [0.110–0.112] | `os.getppid()` 10⁶ times, 7 runs |
 | `os.pread` of 1 B, 4 KiB, 128 KiB | 0.344, 0.433, 4.09 µs | `timeit` on a cached file, 10,000 calls × 7 runs |
-| Interpreter loop | 9.7 ns per `range` step, 5.1 ns per list item, 13.8 ns per generator item | `for _ in ...: pass` over 10⁶ ints, 7 runs; the generator wraps a list of 10⁶ ints |
+| Interpreter loop | 9.7 ns per `range` step, 5.1 ns per list item, 13.8 ns per generator item; 10.5 ns per item of a list of 2,176,388 separate 80-byte `bytes` objects | `for _ in ...: pass` over 10⁶ ints, 7 runs; the generator wraps a list of 10⁶ ints. The `bytes` list is record 009's rows, spanning 174 MB: the reference count of each item misses the caches |
 | First touch of new memory, one core | 2.83 GB/s [2.66–2.87], 1.45 µs per 4 KiB page | `bytearray(64 MiB)`, 7 times: glibc maps it fresh, so every page faults and is zeroed |
 | AF_UNIX round trip, two cores | 3.88 µs [3.87–4.16]; the parent spends 2.66 µs [2.65–2.88] of CPU on each | `bench/unix_limits.c` (C, `gcc -O2`): 64 bytes each way between CPU 2 and CPU 4, 7 batches of 100,000 round trips |
 | AF_UNIX one-way transfer, two cores | 4.91 GB/s: 13.66 ms [13.51–15.56] for 64 MiB | the same program, 256 KiB per system call, 7 transfers with default buffers. Under load, 1 MiB and 4 MiB buffers and 64 MiB calls made no difference |
 | Fork, exit and reap, one core | 68 µs with nothing resident, 195 µs with 8 MiB, 320 µs with 16 MiB: 0.062 µs per resident 4 KiB page | `bench/fork_limits.c` (C, `gcc -O2`) under `taskset -c 2`: 7 × 1,000 forks of a child that calls `_exit(0)` at once. The child takes 11 faults (207.5 at 16 MiB, unexplained), the parent 2 |
 | Clock under sustained load | 1 busy core: 4.60 GHz, then 4.30 after about 35 s. 2 cores: 4.40, then 3.70–3.80 after about 15 s. 4 cores: 3.90–4.18, then 3.00–3.10 after 15–20 s | `work/sustained_clock.py`: pure-Python spins for 60 s after 30 s of rest, sampling `scaling_cur_freq`, the package temperature and the thermal throttle counters every 5 s. On 4 cores the clock falls while the package cools from 89 to 75 °C, with no throttle event: a power limit |
 | Word count in C, one core | 17.3 ns a word: 717.6 ms [704.8–720.5] for 256 MiB of Zipf text, 41,436,000 words, 43,327 distinct | `bench/wordcount.c` (`gcc -O2`) on CPU 3, 7 runs. Four copies at once, a quarter of the words each, take 297.0 ms [283.9–300.8] at 2.9 GHz |
+| Write into new `/dev/shm` pages, one core | 5.2 GB/s: 21.4 ms [21.0–23.0] for 1,701 `pwrite`s of 64 KiB, 111.5 MB. Deleting the segment then takes 7.0 ms, 0.26 µs a page | `bench/shm_write.c`, second pass, on CPU 3, 7 runs. Faster than first touch, since a fully written page is neither zeroed nor faulted |
+| Pack rows into 64 KiB blocks in C, one core | 23.5 ns a row: 51.2 ms [49.7–54.1] for 2,176,388 log rows of 47.2 bytes, creating and deleting the segment included; about 10.5 ns of it packing | `bench/shm_write.c`, first pass, on CPU 3, 7 runs. Packing is the total less the kernel's 21.4 + 7.0 ms (an estimate) |
 
 The memory rows came from this script, run from the repository root with `taskset -c 2` for the
 single-core lines (the forked children set their own CPUs):
@@ -105,7 +107,10 @@ for k in (1, 2, 4, 6, 12):   # k processes, each scanning a private 128 MiB copy
   4.27–4.30 GHz), but only about 2.4–2.8× when it runs longer, once the clock falls to 3.0 GHz.
   Every scaling result must say how long it ran.
 - Each interpreter loop iteration costs 5–14 ns before doing any work, so per-record Python code
-  dominates. Batching records into blocks is the main lever.
+  dominates. Batching records into blocks is the main lever. Over millions of separate objects
+  the bare loop costs about 10 ns, since touching each object's reference count misses the caches.
+- `/dev/shm` takes 64 KiB blocks at 5.2 GB/s and frees them at 0.26 µs a page, so moving records
+  through it costs the kernel about 13 ns per 47-byte row: the Python around it decides the speed.
 
 ## Pitfall met while measuring
 

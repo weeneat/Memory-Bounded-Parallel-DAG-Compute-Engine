@@ -298,6 +298,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     the log's first three rows, of 48, 45 and 47 bytes, through `one_loop`. It covers the 43-byte
     partial row that `rpartition` drops, what each timed call does and why it deletes its segment,
     the six variants behind the baseline, and the test that keeps the baseline byte-identical.
+42. **Record the perf of the block writer.** `BlockWriter` packs 2,176,388 log rows (100 MiB) in
+    520.2–520.9 ms, 239 ns a row. That is 1.54× `one_loop`, the fastest CPython, and 10.2×
+    `bench/shm_write.c`, the new ideal at 51.2 ms. In the ideal, the kernel's share is 21.4 ms of
+    `pwrite`s into new tmpfs pages (5.2 GB/s) and 7.0 ms to delete the segment. Diagnosis:
+    - 78.5 ns a row come from two lookups that stay generic `LOAD_ATTR`s, `HEADER.pack` and
+      `HEADER.size`, and from storing `self.pending` back twice a row. Since CPython 3.12 the
+      compiler drops the method-call form of `x.m()` when `x` is an imported name.
+    - A method call adds 14 ns.
+    - Between fresh processes the writer varies 7.6%, at a constant 4.70 GHz and with no page
+      faults.
+
+    Decision: next, keep `pending` in a local and `pack` and the limit in globals, measured 26–30%
+    faster. Rejected for now: a method that writes many records per call. perf/000 gains rows for
+    writes into tmpfs, packing in C and a loop over many objects. Perf:
+    [009](perf/009-block-writer.md).
 
 ## Benchmarks
 
@@ -323,3 +338,4 @@ quiet-host values are the rows marked "quiet".
 | `6946f85` | The same, quiet | 15.2–15.3 µs | 3.88 µs | 10.1–10.5 µs | [007](perf/007-quiet-host.md) |
 | `7f4a4c7` | A worker's life, quiet | 826–831 µs | 199 µs (est.) | 590–591 µs | [007](perf/007-quiet-host.md) |
 | `c7cb421` | Count 41.4 M words of Zipf text with 1 and 4 workers | 4.86–4.96 s and 2.43–2.45 s, 1.85–1.96× one process | 717.6 and 297.0 ms | 4.50–4.81 s and 2.41–2.48 s | [008](perf/008-word-count.md) |
+| `7abdb39` | Pack 2,176,388 log rows, 100 MiB, into `/dev/shm` blocks on one core | 520.2–520.9 ms, 239 ns a row | 51.2 ms | 337.5–338.4 ms | [009](perf/009-block-writer.md) |
