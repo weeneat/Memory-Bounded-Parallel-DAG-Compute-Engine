@@ -345,6 +345,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     why the local and `self.pending` stay one object, and why `HEADER.pack` was slow. Compiling the
     same call on this machine's CPython 3.10.12, 3.12.3 and 3.14.4 shows that 3.12 and 3.14 drop
     the method-call form for an imported name, and 3.10 does not.
+47. **Read one block by mapping only its pages.** `read_block((name, offset, length))` opens the
+    segment read-only, maps `length` bytes from `offset` and closes the descriptor at once. It returns
+    the block's records as `bytes`, copied out so that the mapping closes before it returns. `UNPACK`
+    and `HEAD` join `PACK` as globals bound once from `HEADER`. Decision: map one block, never the
+    whole segment, so a capped worker can read a segment larger than its cap (DESIGN.md), and delete
+    nothing on failure. Rejected:
+    - memoryviews of the mapping: closing it then raises `BufferError` while any record lives;
+    - a generator, which would hold the mapping open between records;
+    - `multiprocessing.shared_memory`, which maps whole segments.
+
+    Verified: 23 tests pass, and the new test checks that no descriptor or mapping outlives the
+    call. All five seeded bugs are caught; one was caught only after the test's records were made to
+    end with an empty record.
 
 ## Benchmarks
 

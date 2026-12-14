@@ -3,7 +3,7 @@ import os
 import unittest
 
 from dagrun.ipc import HEADER
-from dagrun.shm import BLOCK, SHM, BlockWriter
+from dagrun.shm import BLOCK, SHM, BlockWriter, read_block
 
 
 def read_records(name, offset, length):
@@ -50,3 +50,17 @@ class BlockWriterTest(unittest.TestCase):
             BlockWriter(writer.name)
         self.assertEqual(read_records(*writer.close()[0]), [b"first"])
         self.assertEqual(self.writer("empty").close(), [])
+
+    def test_read_block_returns_one_blocks_records_and_leaves_nothing_open_or_mapped(self):
+        records = [b"x" * (2 * BLOCK), b""] + [b"%d," % i * (i % 30) for i in range(3_000)] + [b""]
+        writer = self.writer("read")
+        for record in records:
+            writer.write(record)
+        blocks = writer.close()
+        fds = len(os.listdir("/proc/self/fd"))
+        read = [read_block(block) for block in blocks]
+        self.assertEqual(read, [read_records(*block) for block in blocks])
+        self.assertEqual([r for block in read for r in block], records)
+        self.assertEqual(len(os.listdir("/proc/self/fd")), fds)
+        with open("/proc/self/maps") as f:
+            self.assertNotIn(writer.name, f.read())

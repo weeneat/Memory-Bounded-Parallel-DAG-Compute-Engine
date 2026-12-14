@@ -12,9 +12,10 @@ from dagrun.ipc import HEADER
 
 BLOCK = 64 * 1024  # the most bytes in a block, unless one record is longer
 SHM = "/dev/shm"
-# Bound once, because the compiler gives an imported name such as HEADER no fast method call: inside
-# write(), HEADER.pack and HEADER.size would be looked up again for every record (perf record 009)
-PACK, FIT = HEADER.pack, BLOCK - HEADER.size  # a record fits if the block then holds at most FIT bytes
+# Bound once, because the compiler gives an imported name such as HEADER no fast method call: in a
+# loop, HEADER.pack and HEADER.size would be looked up again for every record (perf record 009)
+PACK, UNPACK, HEAD = HEADER.pack, HEADER.unpack_from, HEADER.size
+FIT = BLOCK - HEAD  # a record fits if the block then holds at most FIT bytes
 
 
 class BlockWriter:
@@ -51,3 +52,25 @@ class BlockWriter:
         self.flush()
         os.close(self.fd)
         return self.blocks
+
+
+def read_block(block):
+    """Map one block, given as (name, offset, length), and return its records as bytes.
+
+    Only the block's own pages are mapped, never the whole segment, so that a worker under a memory cap
+    can read a block of a segment larger than its cap. A failed mapping deletes nothing.
+    """
+    name, offset, length = block
+    fd = os.open(os.path.join(SHM, name), os.O_RDONLY)
+    try:
+        window = mmap.mmap(fd, length, prot=mmap.PROT_READ, offset=offset)
+    finally:
+        os.close(fd)  # the mapping keeps its pages reachable without the descriptor
+    with window:  # slicing copies each record out, so none keeps the mapping open after the return
+        records, pos = [], 0
+        while pos < length:
+            (size,) = UNPACK(window, pos)
+            pos += HEAD
+            records.append(window[pos:pos + size])
+            pos += size
+        return records
