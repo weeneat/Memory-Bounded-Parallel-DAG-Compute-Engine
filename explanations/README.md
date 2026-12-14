@@ -125,3 +125,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 110 | `f657291` | Benchmark milestone 3's sort against GNU sort | [042](042-sort-benchmark.md) |
 | 111 | `9ad093d` | Record milestone 3's sort check | PROGRESS entry 111 |
 | 112 | `7dbedf4` | Explain the sort benchmark | PROGRESS entry 112 |
+| 113 | `8efbe2e` | Let runs hold pairs as well as bytes | [043](043-pair-runs.md) |
+| 114 | `72ad2ba` | Record the cost of runs of pairs | PROGRESS entry 114 |

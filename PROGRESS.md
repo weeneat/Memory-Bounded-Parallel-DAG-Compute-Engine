@@ -1248,6 +1248,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        was 7–9% slower. The lambda stays.
 
      Résumé: unchanged.
+115. **Explain runs of pairs.** `explanations/043-pair-runs.md` covers:
+     - a two-pair run traced byte by byte through `cuts`, `marshal` and zlib;
+     - why `size` may overestimate for runs but not for `BlockWriter`;
+     - why the combiner's sums need their own `size`;
+     - why the test needs pairs of two sizes to reach the shrinking loop.
 
 ## Benchmarks
 
