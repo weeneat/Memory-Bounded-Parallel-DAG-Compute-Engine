@@ -1711,6 +1711,13 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        the aggregate job's measured no-combiner path depends on both.
      - **Verified:** 85 tests pass. 100,000 pairs under an 8 MiB budget peak at 6.18 MiB, and every full
        block is within one pair of 64 KiB. All 8 seeded bugs are caught.
+173. **Measure the shuffle buffer (record 046).** The reference job's 99,375 map output pairs, spilled into
+     4 partitions, take 73.07 ms.
+     - **Against the practical:** 1.76× an inline partition, sort and `write_run` that writes the same runs.
+     - **Against the ideal:** 7.1× an estimated 10.3 ms.
+     - **The gap is mostly the per-pair charge:** `extend` alone takes 24.81 ms, 250 ns a pair.
+     - **The sorted runs compress 95×.**
+     - **Decision:** charge pairs in batches of 1,024 with C-level sums, as `SpillBuffer` does.
 
 ## Benchmarks
 
@@ -1781,3 +1788,4 @@ quiet-host values are the rows marked "quiet".
 | `14827e2` | The reference job's stage 1 fused, 16 MiB slice, 348,218 rows, CPU 3 | 198.20 ms [197.79–200.54]; 0 collections; peak 48.2 MiB | 4.79 ms (est.) | 105.28 ms, one comprehension without `Row`s | [043](perf/043-fuse.md) |
 | `ef5fda1` | The reference job's stage 1 fused, 16 MiB slice, against `14827e2`, alternating, CPU 3 | 183.34–185.84 ms (was 199.89–201.49) | 4.79 ms (est.) | 105.71–105.91 ms, one comprehension without `Row`s | [044](perf/044-make-once.md) |
 | `200ce94` | `place` of the reference job's 99,375 error paths into 4 partitions, CPU 3 | 14.542 ms [14.425–15.173], 146.3 ns a key | 0.79 ms (est.) | 10.764 ms, `crc32(k.encode()) % 4` inline | [045](perf/045-place.md) |
+| `4650f00` | `ShuffleBuffer` of the reference job's 99,375 map output pairs into 4 partitions, one spill, CPU 3 | 73.07 ms [72.17–77.94] | 10.3 ms (est.) | 41.62 ms, an inline partition, sort and `write_run` | [046](perf/046-shuffle-buffer.md) |
