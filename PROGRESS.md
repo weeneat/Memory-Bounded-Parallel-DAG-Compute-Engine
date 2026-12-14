@@ -747,6 +747,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     The transfer benchmark's descriptor method fell to 0.365–0.379 s at 97.9 MiB, 2.1–2.2× faster.
     The queue still wins: 1.57–1.61× on wall time and 1.10–1.14× on CPU.
+75. **Explain the marshalled blocks.** `explanations/029-marshal-blocks.md` traces three log rows into
+    one block of exactly the 113 bytes the writer predicted, read byte by byte. It also traces:
+    - three 30,000-byte rows split at 60,015 bytes, the next block at offset 61,440;
+    - a `str` refused because marshal writes `é` as 2 bytes.
+
+    It covers format 2 against the default format's reference flags, the buffer protocol that lets
+    `marshal.loads` read the mapping in place, the tests' independent format check and the eight
+    seeded bugs.
 
 ## Benchmarks
 

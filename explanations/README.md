@@ -85,3 +85,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 70 | `b7917bd` | Record the transfer benchmark | PROGRESS entry 70 |
 | 71 | `ebd4160` | Retire the old block format's baselines | [028](028-retired-baselines.md) |
 | 72 | `0c8d97b` | Explain the retired baselines | PROGRESS entry 72 |
+| 73 | `594c24b` | Pack each block as one marshalled list | [029](029-marshal-blocks.md) |
+| 74 | `c984609` | Record the marshalled blocks | PROGRESS entry 74 |
