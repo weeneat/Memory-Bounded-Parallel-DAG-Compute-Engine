@@ -139,3 +139,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 124 | `502819f` | Aggregate a field by key on forked workers | [048](048-aggregate-job.md) |
 | 125 | `b3eaef8` | Explain the aggregate job | PROGRESS entry 125 |
 | 126 | `4b9ff81` | Hold a map task's pairs without a combiner | [049](049-pair-buffer.md) |
+| 127 | `d338eb4` | Explain the pair buffer | PROGRESS entry 127 |

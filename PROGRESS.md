@@ -1346,6 +1346,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - what a held pair is made of, with CPython's shared small ints explaining COUNT's 28 bytes less;
      - why `clear()` comes before the sorts;
      - why a stable sort by key keeps each key's arrival order.
+128. **Switch the combiner off.** `aggregate(..., combine=False)` gives map tasks a `PairBuffer` instead
+     of a `CombineBuffer`. The reduce folds the same way either way. The job test runs all four ops both
+     ways.
+     - **A budget that holds all 300 keys but not 1,000 rows** must spill 9 runs with the combiner,
+       one per map task and partition.
+     - **Without it, the same budget spilled 27.**
+
+     Verified: 65 tests pass, and both seeded bugs in the switch are caught.
 
 ## Benchmarks
 
