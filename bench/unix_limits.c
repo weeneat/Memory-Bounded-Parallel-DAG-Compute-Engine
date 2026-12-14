@@ -1,5 +1,6 @@
 // This host's AF_UNIX socketpair limits between two processes on separate cores, without Python:
-// round trips of a 64-byte message, then one-way transfers of 64 MiB in 256 KiB system calls.
+// round trips of a 64-byte message, with the parent's CPU time for each, then one-way transfers
+// of 64 MiB in 256 KiB system calls.
 // Build and run: gcc -O2 -o work/unix_limits bench/unix_limits.c && work/unix_limits [buffer] [call]
 // A buffer size in bytes sets SO_SNDBUF and SO_RCVBUF on both ends (0 or none keeps the defaults);
 // a call size in bytes caps each read() and write() of the transfer (default 256 KiB).
@@ -18,6 +19,12 @@ static size_t call = 256 << 10;
 static double now(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static double cpu(void) {  // this process's CPU time, user and system
+    struct timespec t;
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t);
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
@@ -50,12 +57,14 @@ int main(int argc, char **argv) {
     char *buf = malloc(BIG);
     memset(buf, 'x', BIG);  // fault every page in before timing
     for (int r = 0; r < REPS; r++) {
-        double t = now();
+        double t = now(), c = cpu();
         for (int i = 0; i < TRIPS; i++) {
             move(fd, buf, MSG, !child);
             move(fd, buf, MSG, child);
         }
-        if (!child) printf("round trip %.2f us\n", (now() - t) / TRIPS * 1e6);
+        if (!child)
+            printf("round trip %.2f us, parent CPU %.2f us\n", (now() - t) / TRIPS * 1e6,
+                   (cpu() - c) / TRIPS * 1e6);
     }
     for (int r = 0; r < REPS; r++) {
         if (!child) move(fd, buf, 1, 1);  // tell the child to start, then time the whole transfer

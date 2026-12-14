@@ -48,6 +48,7 @@ The engine needs Linux, since it relies on `/dev/shm`, `os.pidfd_open` and `os.s
 taskset -c 2 python3 -m bench.splits   # line reading on one core
 python3 -m bench.ipc                   # messages between CPU 2 and CPU 4; it pins itself
 taskset -c 2 python3 -m bench.workers  # a forked worker's life against bare forks
+python3 -m bench.scheduler             # Pool.map with 1, 2 and 4 workers; it pins itself
 gcc -O2 -o work/fork_limits bench/fork_limits.c && taskset -c 2 work/fork_limits 8   # fork in C, for the ideal
 gcc -O2 -o work/unix_limits bench/unix_limits.c && work/unix_limits   # the same in C, for the ideal
 ```

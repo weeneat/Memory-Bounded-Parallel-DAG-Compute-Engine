@@ -146,6 +146,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     coordinator). Verified: 5 tests pass, including a 3 MB reply and a `/proc/<pid>/fd` check that no
     worker holds the coordinator's end of any pair. All 8 seeded bugs fail them; a timer that
     interrupts every 10 s turns the two that hang into failures.
+18. **Benchmark the pool.** `bench/scheduler.py` pins the coordinator to CPU 2 and the workers to
+    CPUs 4, 3, 5 and 1, which are separate physical cores. For 1, 2 and 4 workers it times 10,000 tiny
+    tasks, with the coordinator's CPU time per task; 64 CPU-bound tasks of about 5.4 ms each; and the
+    same work as one coarse task per worker. `bench/unix_limits.c` now also reports the parent's CPU
+    time per round trip, the coordinator's floor in C. Decision: pin each worker from the parent with
+    `os.sched_setaffinity(pid, ...)`, so `Pool` needs no hooks for benchmarks.
 
 ## Benchmarks
 
