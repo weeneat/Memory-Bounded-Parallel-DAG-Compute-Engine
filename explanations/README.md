@@ -73,3 +73,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 58 | `45d8f24` | Find and delete each coordinator's segments by name | [023](023-segment-sweep.md) |
 | 59 | `89dcdda` | Record the perf of the segment sweep | PROGRESS entry 59; perf 013 |
 | 60 | `281fa7d` | Explain the segment sweep | PROGRESS entry 60 |
+| 61 | `8411049` | Delete a coordinator's segments however it ends | [024](024-owned-cleanup.md) |
+| 62 | `b03ccdc` | Record the perf of the coordinator's cleanup | PROGRESS entry 62; perf 014 |

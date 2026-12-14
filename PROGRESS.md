@@ -586,6 +586,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     Decision: keep `owned()`, and give milestone 3's event loop a `signal.set_wakeup_fd` socket. The
     résumé gains a bullet on segment cleanup. Perf: [014](perf/014-owned-cleanup.md).
+63. **Explain the coordinator's cleanup.** `explanations/024-owned-cleanup.md` traces a coordinator
+    that gets `SIGTERM` under `strace -ff`:
+    - one `rt_sigaction` installs CPython's C handler;
+    - `clock_nanosleep` is interrupted, and `terminate` raises `SystemExit(143)`;
+    - the generator's `finally` restores `SIG_DFL` and unlinks the three segments.
+
+    It also covers:
+    - how `contextlib.contextmanager` throws the exception in at the `yield`;
+    - why `SystemExit` and not an `Exception`;
+    - why a worker forked inside `owned()` never runs its `finally` (checked: a worker's `SIGTERM`
+      left the coordinator's segment in place);
+    - the six seeded bugs.
 
 ## Benchmarks
 
