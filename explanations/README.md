@@ -147,3 +147,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 132 | `9dbfe1b` | Explain the aggregate benchmark | PROGRESS entry 132 |
 | 133 | `7d9d539` | Measure the combiner's charge | PROGRESS entry 133 |
 | 134 | `dcad2af` | Measure folding sorted runs | PROGRESS entry 134 |
+| 135 | `21e0bb5` | Record milestone 3's combiner check | PROGRESS entry 135 |

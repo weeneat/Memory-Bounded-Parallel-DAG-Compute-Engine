@@ -1428,6 +1428,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      The log was mostly read from disk, since other programs kept MemAvailable near 2.0 GB.
 
      Milestone 3 is done, and the résumé gains a combiner bullet.
+136. **Measure the sort as a general job (record 033).** `external_sort` on the 256 MiB log ran in
+     alternating fresh processes. Five rounds each followed a `sync` and a 5 s rest.
+     - **Medians:** 2,450.9 ms before `run_job` (`cc010d5`) and 2,468.1 ms after (`c0b7bf9`). The
+       rounds differ by −80 to +49 ms, so no change can be told from noise.
+     - **Identical results:** every run wrote 48 runs of 57,764,424 bytes, and every output had GNU
+       sort's SHA-256.
 
 ## Benchmarks
 
@@ -1485,3 +1491,4 @@ quiet-host values are the rows marked "quiet".
 | `24a2ede` | `CombineBuffer.extend` with the charge: 2,176,388 log pairs, and 1,000,000 new keys; peaks for 8–64 MiB budgets, CPU 3 | 237.7–248.1 ms; new keys 215.6–219.7 ms; peaks 79.1–81.7% of the budget | 37.7 ms (est.); ≥ 17.9 ms (est.) | 237.7–248.1 ms; 196.2–198.2 ms, locals | [030](perf/030-combine-charge.md) |
 | `f293509` | `fold_runs` over 8 runs of 2,000,000 pairs: each key in two runs; 300 keys, CPU 3 | 1,028.1–1,033.2 ms; 778.7 ms | ≤ 262.7 ms (est.); ≤ 254.6 ms (est.) | 849.0 ms, a Python loop; 778.7 ms, ours | [031](perf/031-fold-runs.md) |
 | `502819f`, `f1c7d20` | `aggregate` COUNT by path of the 2 GiB log, 4 workers capped at 128 MiB, with and without the combiner, CPUs 2–5 | 4.68–5.41 s; without, 26.56–28.80 s; probes 4.36–4.59 s | 0.99 s from the drive; 0.59 s in the probes' cache state (est.) | 2.88–2.90 s, four forked `Counter`s | [032](perf/032-milestone-3-aggregate.md) |
+| `c0b7bf9` | `external_sort` of the 256 MiB log through `run_job`, against `cc010d5`, CPUs 2–5 | 2,468.1 ms [2,416.5–2,508.8]; before, 2,450.9 ms [2,419.1–2,496.5] | 1,117.6 ms (est., record 025) | 2,448.9 ms (record 025) | [033](perf/033-run-job.md) |
