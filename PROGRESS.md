@@ -945,6 +945,25 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 
     It covers patching where a name is looked up, and why a stub beats filling `/dev/shm` or lowering
     `RLIMIT_FSIZE`.
+89. **Write and read sorted runs.** Milestone 3 begins with `dagrun/shuffle.py`, the brief's home for
+    spilling and merging.
+    - **`write_run(path, records)`** writes already-sorted records to a new file. Each block is the
+      list format of `dagrun/shm.py` (cut by `cuts`, marshalled), compressed with zlib at level 1 and
+      written after its 4-byte length.
+    - **`read_run(path)`** yields the records back, decompressing one block at a time, so that
+      `heapq.merge` can merge many runs under a worker's cap.
+
+    Decision: per-block zlib, as the brief asks for compressed runs. Rejected:
+    - `compression.zstd`, faster but only in Python 3.14+;
+    - one zlib stream for the whole run, which gives up blocks that can be checked on their own.
+
+    Verified: 47 tests pass. Four new tests check that:
+    - a run reads back in order and compresses 4× or better;
+    - reading 200,000 records peaks under 1 MiB;
+    - a run is never overwritten, and an empty list makes an empty run;
+    - a truncated run raises.
+
+    All seven seeded bugs are caught.
 
 ## Benchmarks
 

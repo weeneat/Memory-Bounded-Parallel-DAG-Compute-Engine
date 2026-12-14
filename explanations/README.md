@@ -100,3 +100,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 85 | `b947bfb` | Record milestone 2's transfer comparison | PROGRESS entry 85 |
 | 86 | `b05b667` | Explain the queue's cuts | PROGRESS entry 86 |
 | 87 | `5a07669` | Test the writer's short-write check | [034](034-short-write-test.md) |
+| 88 | `2e4f3eb` | Explain the short-write test | PROGRESS entry 88 |
