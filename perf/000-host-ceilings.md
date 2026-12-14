@@ -34,7 +34,7 @@ Medians, with the range over all runs in brackets. Single-core rows ran under `t
 | Interpreter loop | 16.7 ns per `range` step, 12.1 ns per list item, 33.4 ns per generator item | `for _ in ...: pass` over 10⁶ ints and 5.58 M lines |
 | First touch of new memory, one core | 1.88 GB/s [1.41–2.04], 2.18 µs per 4 KiB page | `bytearray(64 MiB)`, 7 times: glibc maps it fresh, so every page faults and is zeroed. Copying into pages already present ran at 7.89 GB/s |
 | AF_UNIX round trip, two cores | 10.0 µs [8.2–11.3] | `bench/unix_limits.c` (C, `gcc -O2`): 64 bytes each way between CPU 2 and CPU 4, 28 batches of 100,000 round trips over 4 runs |
-| AF_UNIX one-way transfer, two cores | 3.81 GB/s: 17.6 ms [17.2–19.4] for 64 MiB | the same program, 256 KiB per system call, 14 transfers with default buffers. Buffers of 1 MiB and 4 MiB gave 17.6 and 18.2 ms, no gain |
+| AF_UNIX one-way transfer, two cores | 3.81 GB/s: 17.6 ms [17.2–19.4] for 64 MiB | the same program, 256 KiB per system call, 14 transfers with default buffers. Buffers of 1 MiB and 4 MiB gave 17.6 and 18.2 ms, no gain. A later session measured 16.1–16.7 ms, for 256 KiB and 64 MiB calls alike: the limit drifts about 10% with load |
 
 The memory rows came from this script, run from the repository root with `taskset -c 2` for the
 single-core lines (the forked children set their own CPUs):

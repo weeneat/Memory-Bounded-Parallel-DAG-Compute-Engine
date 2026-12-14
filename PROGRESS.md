@@ -10,9 +10,10 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   hardware ceilings (8.4 GB/s page-cache reads; DRAM bandwidth that saturates near 18.8 GB/s with
   just two cores) and against the fastest equivalent CPython loop, tracing each gap through bytecode,
   system calls and page faults.
-- Made line input 3.3–3.7× faster (230 → 66–69 ns a line), within 1–12% of CPython's fastest line
-  loop, by moving per-line Python work into per-block work: 128 KiB `pread` blocks that `io.BytesIO`
-  splits into lines in C.
+- Profiled and fixed two hot paths: line input became 3.3–3.7× faster (230 → 66–69 ns a line, within
+  1–12% of CPython's fastest line loop) by moving per-line Python work into per-block work, and
+  coordinator–worker round trips 1.7× faster (52 → 31 µs) after `strace` showed glibc mapping and
+  unmapping a 256 KiB buffer on every `recv()`.
 
 ## Milestones
 
@@ -99,7 +100,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
     round trip, but still allocates on every call and caps large reads at 64 KiB) and receiving
     straight into `pending` (a `bytearray` cannot lend its spare capacity to `recv_into` without
     being resized twice per call). Verified: the 4 ipc tests pass unchanged; three seeded bugs in
-    the new lines fail them.
+    the new lines fail them. Perf: [004](perf/004-reused-receive-buffer.md).
+12. **Record the perf of the reused receive buffer.** Round trips take 31.1–31.7 µs, 1.7× faster than
+    commit 8, 1.38–1.41× the raw floor and 3.4–3.5× the 9.09 µs C round trip of the same session.
+    The run makes as many system calls as the floor. The 64 MiB message is unchanged at 182–185 ms.
+    `bench/unix_limits.c` gains a call-size argument: call size does not matter, but the C ideal
+    drifts about 10% between sessions. Decision: compare against a C run from the same session.
 
 ## Benchmarks
 
@@ -111,3 +117,5 @@ Every result names its commit, command, workload and the memory state at its sta
 | `3802b90` | The same | 369–386 ms, 66–69 ns a line | 36.2 ms | 344–366 ms | [002](perf/002-block-reads.md) |
 | `2b9419b` | Round trip of a 68-byte task frame between CPUs 2 and 4 | 52.3–52.9 µs | 10.0 µs | 22.8–23.6 µs | [003](perf/003-ipc-frames.md) |
 | `2b9419b` | One 64 MiB message between CPUs 2 and 4 | 183.7–184.9 ms | 17.6 ms reused, 53.3 ms new (est.) | 17.1–17.9 ms reused, 67.9–68.4 ms new | [003](perf/003-ipc-frames.md) |
+| `6946f85` | Round trip of a 68-byte task frame between CPUs 2 and 4 | 31.1–31.7 µs | 9.09 µs (same session) | 22.5 µs | [004](perf/004-reused-receive-buffer.md) |
+| `6946f85` | One 64 MiB message between CPUs 2 and 4 | 181.8–184.8 ms | 16.7 ms reused, 52.4 ms new (est.) | 15.7–17.4 ms reused, 65.5–68.6 ms new | [004](perf/004-reused-receive-buffer.md) |
