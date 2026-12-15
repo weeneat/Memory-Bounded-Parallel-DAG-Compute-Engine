@@ -1889,6 +1889,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        only a block, a batch and its buffer.
      - **The driver adds nothing measurable** to record 051's tasks.
      - **The résumé bullets wait** until the workers run the job end to end.
+192. **Explain running the stages.** `explanations/069-run-stages.md` traces the six-row job through
+     `run_stages`, with `task_inputs` and `run_task` wrapped to print each stage's inputs and each task's
+     result. It covers:
+     - why runs are gathered in task order, then spill order;
+     - a dict keyed by `Stage` objects;
+     - run prefixes;
+     - the loop variable that outlives the loop and names the last stage;
+     - what the driver holds in memory and on disk.
 
 ## Benchmarks
 
