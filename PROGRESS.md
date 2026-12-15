@@ -2175,6 +2175,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - answers arrive out of order but return in task order.
      It covers `ready()`'s rule, the generator and `zip`'s pull order, the guard on `answers()` and the ten
      seeded bugs.
+214. **Run pooled plans through `Run` and log each committed attempt.**
+     - **`run_stages`:** with workers, it hands the plan to `lineage.Run` on a pool it closes even on failure,
+       so one `Pool.map` per stage is gone from the executor.
+     - **The log:** `Run` appends `(stage, task, attempt, worker pid, start, end, "committed")` per commit to
+       a list `run_stages` can pass in.
+     - **`test_lineage.py`** gets the 10 s watchdog of `test_scheduler.py`.
+     - **Rejected:** logging inside `Pool`, which knows neither stages nor attempts.
+     - **Verified:** 105 tests pass, and all 6 seeded bugs are caught.
+       - A join whose first left task sleeps 0.3 s logs its two parent stages overlapping, and every join
+         task starting after both have committed. A stage-at-a-time barrier fails it.
+       - `run_stages`'s log names exactly the pids that ran its 3 tasks.
 
 ## Benchmarks
 

@@ -61,9 +61,10 @@ class ExecuteTest(unittest.TestCase):
             self.assertEqual((pooled, list(map(type, pooled))), (local, list(map(type, local))))
 
     def test_a_stage_s_tasks_run_on_every_forked_worker_and_not_in_this_process(self):
-        job = self.rows.map(lambda r: os.getpid())  # each record is the pid of the process that ran its task
-        pids = set(run_stages(job.node, self.where, 1 << 14, 3, 4, workers=2))
+        log, job = [], self.rows.map(lambda r: os.getpid())  # each record is the pid that ran its task
+        pids = set(run_stages(job.node, self.where, 1 << 14, 3, 4, workers=2, log=log))
         self.assertEqual((len(pids), os.getpid() in pids), (2, False))  # 2 of 3 tasks go out at once
+        self.assertEqual(({row[3] for row in log}, sorted(row[1] for row in log)), (pids, [0, 1, 2]))
 
     def test_a_task_that_fails_or_passes_its_cap_stops_the_job_and_every_worker_is_reaped(self):
         job = self.rows.map(lambda r: (r.path, 1 // (int(r.ms) - 50))).group_by_key()  # every 97th row fails

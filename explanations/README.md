@@ -225,3 +225,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 210 | `a5ad55a` | Explain reaping and replacing a dead worker | PROGRESS entry 210 |
 | 211 | `30035c3` | Schedule a plan's tasks across stages as their parents commit | [076](076-run-scheduler.md) |
 | 212 | `2529d8c` | Measure scheduling across stages | PROGRESS entry 212 |
+| 213 | `267f2a4` | Explain scheduling across stages | PROGRESS entry 213 |

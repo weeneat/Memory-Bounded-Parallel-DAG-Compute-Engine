@@ -1,7 +1,9 @@
 import functools
 import operator
 import os
+import signal
 import tempfile
+import time
 import unittest
 
 from dagrun.dag import Dataset, run_local, stages
@@ -10,14 +12,26 @@ from dagrun.lineage import Run
 from dagrun.scheduler import Pool, TaskFailed
 
 
+def slow_first(row):  # the task that reads row 0 takes 0.3 s more
+    if row.value == "0":
+        time.sleep(0.3)
+    return row.key, int(row.value)
+
+
 class RunTest(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(signal.signal, signal.SIGALRM, signal.signal(signal.SIGALRM, self.too_slow))
+        signal.setitimer(signal.ITIMER_REAL, 10, 10)  # a run that hangs then fails the test
+        self.addCleanup(signal.setitimer, signal.ITIMER_REAL, 0)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.where, path = tmp.name, os.path.join(tmp.name, "kv.csv")
         with open(path, "w") as f:
             f.writelines(f"k{i % 13},{i}\n" for i in range(3000))
         self.rows = Dataset.read_csv(path, ("key", "value"))
+
+    def too_slow(self, signum, frame):
+        raise TimeoutError("the test took over 10 s")
 
     def start(self, sink):
         plan = stages(sink.node)
@@ -31,6 +45,16 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.start(job).records(), run_local(job.node))
         spilled = {name.split("-")[0] for name in os.listdir(self.where) if name.startswith("s")}
         self.assertEqual(spilled, {f"s0t{t}a{t}" for t in range(3)} | {f"s1t{q}a{q + 3}" for q in range(4)})
+
+    def test_a_stage_starts_once_its_parents_have_committed_while_other_stages_run(self):
+        few = self.rows.filter(lambda r: int(r.value) < 26)
+        job = few.map(slow_first).join(few.map(lambda r: (r.key, -int(r.value))))  # stages 0 and 1, then 2
+        run = self.start(job)
+        self.assertEqual(sorted(run.records()), sorted(run_local(job.node)))
+        spans = [[(start, end) for s, _, _, _, start, end, _ in run.log if s == n] for n in range(3)]
+        self.assertTrue(any(a < d and c < b for a, b in spans[0] for c, d in spans[1]))  # parents overlap
+        parents_end = max(end for _, end in spans[0] + spans[1])
+        self.assertGreaterEqual(min(start for start, _ in spans[2]), parents_end)  # the join waits for both
 
     def test_a_failed_attempt_fails_the_run(self):
         run = self.start(self.rows.map(lambda r: 1 // (int(r.value) - 2000)))
