@@ -222,3 +222,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 207 | `3081bf4` | Explain one selector per pool | PROGRESS entry 207 |
 | 208 | `107d069` | Reap and replace a dead worker and report its death | [075](075-worker-death.md) |
 | 209 | `52445c7` | Measure what a worker's death costs | PROGRESS entry 209 |
+| 210 | `a5ad55a` | Explain reaping and replacing a dead worker | PROGRESS entry 210 |

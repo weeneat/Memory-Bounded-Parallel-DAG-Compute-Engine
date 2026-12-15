@@ -2142,6 +2142,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Also covered:** `os.waitstatus_to_exitcode`, the cost-free `try` of Python 3.11, why a `map` that
        failed leaves its pool unfit for another `map`, record 058's copy-on-write faults and the ten seeded
        bugs.
+211. **Schedule a plan's tasks across stages as their parents commit.** `dagrun/lineage.py`'s `Run`, not yet
+     used by `run_stages`, holds each committed task's result with the socket of the worker that holds its
+     outputs.
+     - **`ready()`** recomputes the runnable tasks on every pass: those neither committed nor running whose
+       stage's parents have all committed. A task whose committed output is later lost then becomes ready
+       again with no queue to repair.
+     - **Attempts:** each spills under `s{stage}t{task}a{attempt}`, with inputs computed at dispatch from the
+       parents' committed results.
+     - **Rejected:** a queue of tasks per stage, which recovery would have to edit; one `map` per stage,
+       which cannot reopen a finished stage.
+     - **Verified:** 104 tests pass, and all 10 seeded bugs are caught, two by the suite's hang.
+       - A three-stage job ending in `sort_by` gives `run_local`'s exact order.
+       - Its seven attempts spill under `s0t0a0`–`s0t2a2` and `s1t0a3`–`s1t3a6`.
 
 ## Benchmarks
 
