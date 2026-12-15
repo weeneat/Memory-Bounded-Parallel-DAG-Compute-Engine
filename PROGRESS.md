@@ -2186,6 +2186,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - A join whose first left task sleeps 0.3 s logs its two parent stages overlapping, and every join
          task starting after both have committed. A stage-at-a-time barrier fails it.
        - `run_stages`'s log names exactly the pids that ran its 3 tasks.
+215. **Measure `run_stages` through `Run` (record 060).** This is an A/B against `30035c3`, three processes
+     each, with both practicals in every process.
+     - **Heat:** the package held 94–95 °C and every median drifted up 6–9%, practicals included.
+     - **Results, divided by the same process's practical:** the codes agree within 0.6%. The reference job
+       is 1.639–1.689 with `Run` against 1.640–1.691, and the join 2.029–2.069 against 2.017–2.073. Four
+       workers still run the reference job 3.12–3.19× as fast as one process.
+     - **A first run is set aside:** it gave the practicals only to the new code, and its rounds differed.
+     - **Résumé:** unchanged.
 
 ## Benchmarks
 
@@ -2271,3 +2279,4 @@ quiet-host values are the rows marked "quiet".
 | `fb65d11` | The reference job on the 64 MiB file, 4 workers, CPUs 2–5 | 354.91–358.77 ms, as before (352.28–356.47) | 24.01 ms | 224.71–225.14 ms, record 054's, interleaved | [057](perf/057-pool-selector.md) |
 | `107d069` | SIGKILL of an idle worker until its death is reported, reaped and replaced; pool of 4, CPUs 2–5 | 698.5–717.0 µs a death | about 330 µs (est.) | 429.4–437.4 µs, kill, `waitpid` and fork in CPython | [058](perf/058-worker-death.md) |
 | `30035c3` | The reference job and record 053's join on the 64 MiB file, 4 workers, CPUs 2–5, `Run` against one `map` per stage | reference level (373.34–380.34 against 377.50–379.24 ms); join 1,469.32–1,510.10 against 1,472.51–1,526.13 ms | 24.01 and 85.30 ms (est.) | 231.28–236.36 and 735.53–745.90 ms | [059](perf/059-run-scheduler.md) |
+| `fd34186` | `run_stages` through `Run`, reference job and join, 4 workers, A/B against `30035c3` at 94–95 °C | ÷ same-process practical: 1.639–1.689 against 1.640–1.691 (reference), 2.029–2.069 against 2.017–2.073 (join) | 24.01 and 85.30 ms (est.) | 257.49–261.35 and 794.59–810.05 ms | [060](perf/060-stages-through-run.md) |
