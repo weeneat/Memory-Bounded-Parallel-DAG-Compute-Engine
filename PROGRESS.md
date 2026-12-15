@@ -55,6 +55,19 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   Without the combiner the same job writes 576 runs instead of 16, 11.6 MB instead of 7.7 KB, and takes
   5.3–5.7× as long, with workers at 67 MiB instead of 16 MiB. The per-entry charge, calibrated from
   measured RSS, keeps peaks at 79–82% of any budget from 8 to 64 MiB.
+- Built a lazy `Dataset` API whose plans fuse narrow operators into one pass per partition, are cut into
+  hash- and range-shuffled stages at `group_by_key`, `join` and `sort_by`, and run stage by stage on the
+  forked pool.
+  - **Correctness:** results match a single-process reference. The tests catch all 32 bugs seeded into
+    the executor, after one survivor showed a gap that a new test closed.
+  - **Speed:** on a 64 MiB, 1.4-million-row log, four workers run the reference job (filter, count by
+    path, sort) 3.0× as fast as one process, within 1.6× of hand-written tasks on a `multiprocessing`
+    pool, with each worker under 29 MiB RSS. Forking and the final sort stage take about 5 ms of the
+    368.
+  - **Scaling:** clock sampling and contention probes trace the rest of the shortfall from 4× to the
+    host, not the engine: the four-core clock costs 8%, and shared cache and memory another 11%.
+  - **Memory:** in one process the staged job allocates 42× less at its peak than the in-memory
+    reference.
 
 ## Milestones
 
@@ -64,7 +77,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
 | Zero-copy and caps | Done | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61); against `multiprocessing.Queue`, the same wall time at 97.9 MiB and 1.51–1.56× faster at 489.6 MiB, with 1.5× less CPU at both (commit 84, record 019). |
 | Spill and external sort | Done | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). Counting the same log's rows by path, every count equals `uniq -c`'s: with the combiner in 4.68–5.41 s, 16 runs, 7,654 bytes spilled and workers at 15.4–16.4 MiB; without it in 26.56–28.80 s, 576 runs, 11,559,940 bytes and 64.4–67.4 MiB (commits 113–131, record 032). |
-| DAG and stages | In progress | Checked so far: a hand-built cyclic graph is rejected with the cycle named (commit 138); the reference job's printed plan has three stages (commit 156). Still to come: running stages on workers, each after its parents commit, with results that match `run_local`. |
+| DAG and stages | In progress | Checked so far: a hand-built cyclic graph is rejected with the cycle named (commit 138); the reference job's printed plan has three stages (commit 156). Stages now run on forked workers, each after its parents finish, and match `run_local` for map, filter, group, reduce, join and sort (commits 193 and 196). Still to come: `collect` and `write` on the engine. |
 | Lineage and speculation | Planned | — |
 | Measure and present | Planned | — |
 
@@ -1952,6 +1965,20 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - A job whose records are pids sees both workers and never the test process.
        - A raised error and a task past its cap both stop the job as `TaskFailed`, after which no child is
          left to wait for.
+197. **Measure the stages on workers (record 054).** The workload is the reference job, `sort_by`
+     included, over the 64 MiB file's 1,400,000 rows, on CPUs 2–5.
+     - **Speed:** four workers take 368.32–375.85 ms against 1,121.63–1,142.88 ms in this process, 3.0×.
+       That is 1.60–1.62× hand-written tasks on a `multiprocessing` pool of 4, and 15.3–15.7× the
+       4-core ideal (an estimate).
+     - **Engine costs:** forking the pool and the 300-record sort stage take about 5 ms. Each task runs
+       1.2–1.34× slower when four run at once: the clock costs 8% (a loop that touches no memory) and
+       shared caches and memory the rest (streaming 16 MiB, 1.20×).
+     - **Memory:** the coordinator stays within about 1 MiB of its 16.3 MiB start, and each worker
+       peaks at 28.0–28.3 MiB.
+     - **A pitfall found:** `ru_maxrss` survives `execve`, so the coordinator's peak is read from VmHWM.
+     - **Résumé:** the bullets gain the DAG engine. Its 32 seeded bugs are 7 for `run_task`, 8 for the
+       driver, 10 for join and sort and 7 for the workers. One of the workers' survived until the test of
+       the workers' pids was added.
 
 ## Benchmarks
 
@@ -2030,3 +2057,4 @@ quiet-host values are the rows marked "quiet".
 | `7e9a4c1` | `run_task` on the reference job's first two stages over the 16 MiB slice: 4 map tasks into 4 partitions, then 4 reduce tasks, in this process, CPU 3 | map 228.58–231.88 ms, reduce 33.99–34.49 ms | 16.82 and 3.73 ms (est.) | 130.17–130.52 and 16.08–16.40 ms, hand-written tasks | [051](perf/051-stage-task.md) |
 | `46c8fd8` | `run_stages` on the reference job's counts over the 16 MiB slice, in this process: 4 tasks a stage, 4 partitions, 64 MiB budget, CPU 3 | 261.21–263.93 ms, 3.52 MiB peak allocated; `run_local` 321.41–322.36 ms, 149.23 MiB | 20.54 ms (est.) | 140.02–143.50 ms, hand-written tasks | [052](perf/052-run-stages.md) |
 | `e8a59c0` | `run_stages` in this process over the 16 MiB slice: a sort of 348,218 rows, a join of 99,375 errors with counts, the reference job; CPU 3 | sort 1,051.77–1,080.51 ms (54.21 MiB peak); join 837.39–843.41 ms (16.92 MiB); reference 266.39–269.16 ms (3.52 MiB) | sort 50.0 ms, join 74.5 ms (est.) | sort 782.25–786.24 ms, bounded; join 187.40–190.82 ms in memory; `run_local` 314.57–319.23 ms for the reference | [053](perf/053-join-sort-stages.md) |
+| `4028ff7` | The reference job with `sort_by` over the 64 MiB file (1,400,000 rows), 4 tasks, 4 partitions, 64 MiB budget, CPUs 2–5 | 4 workers 368.32–375.85 ms; 2 workers 633.23–644.55; in this process 1,121.63–1,142.88; workers peak at 28.0–28.3 MiB RSS | 24.01 ms on 4 cores, 82.62 on one (est.) | 229.81–232.28 ms on a `multiprocessing` pool of 4; 624.43–657.37 in this process | [054](perf/054-stages-on-workers.md) |
