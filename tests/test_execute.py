@@ -5,6 +5,8 @@ import unittest
 
 from dagrun.dag import SUM, Dataset, run_local, stages
 from dagrun.execute import run_stages, run_task
+from dagrun.scheduler import TaskFailed
+from dagrun.workers import vm_size
 from dagrun.splits import split_ranges
 
 
@@ -37,9 +39,27 @@ class ExecuteTest(unittest.TestCase):
                 for record in run_task(second, [path for p, path, _ in runs if p == q], None, None, 3)]
         self.assertEqual(sorted(ours), sorted(run_local(job.node)))  # a - b - c folds in the order they came
 
-    def run_both(self, job):  # in a new directory: 3 tasks a stage, 4 partitions and a 16 KiB budget
+    def run_both(self, job):  # in new directories: 3 tasks a stage, 4 partitions and a 16 KiB budget
+        pooled = run_stages(job.node, tempfile.mkdtemp(dir=self.where), 1 << 14, 3, 4, workers=2)
         self.spilled = tempfile.mkdtemp(dir=self.where)
-        return run_stages(job.node, self.spilled, 1 << 14, 3, 4), run_local(job.node)
+        ours = run_stages(job.node, self.spilled, 1 << 14, 3, 4)
+        self.assertEqual(pooled, ours)  # 2 workers give the same records, in the same order
+        return ours, run_local(job.node)
+
+    def test_a_stage_s_tasks_run_on_every_forked_worker_and_not_in_this_process(self):
+        job = self.rows.map(lambda r: os.getpid())  # each record is the pid of the process that ran its task
+        pids = set(run_stages(job.node, self.where, 1 << 14, 3, 4, workers=2))
+        self.assertEqual((len(pids), os.getpid() in pids), (2, False))  # 2 of 3 tasks go out at once
+
+    def test_a_task_that_fails_or_passes_its_cap_stops_the_job_and_every_worker_is_reaped(self):
+        job = self.rows.map(lambda r: (r.path, 1 // (int(r.ms) - 50))).group_by_key()  # every 97th row fails
+        with self.assertRaisesRegex(TaskFailed, "ZeroDivisionError"):
+            run_stages(job.node, self.where, 1 << 14, 3, 4, workers=2)
+        big = self.rows.map(lambda r: len(bytes(128 << 20)))  # past the 64 MiB a worker may add to its own
+        with self.assertRaisesRegex(TaskFailed, "MemoryError"):
+            run_stages(big.node, self.where, 1 << 14, 3, 4, workers=2, cap=vm_size() + (64 << 20))
+        with self.assertRaises(ChildProcessError):  # no child left to wait for: all were reaped
+            os.waitpid(-1, os.WNOHANG)
 
     def test_a_plan_s_stages_run_in_order_and_give_run_local_s_records(self):
         ours, local = self.run_both(self.rows.filter(lambda r: r.status == "404").map(lambda r: r.ms))

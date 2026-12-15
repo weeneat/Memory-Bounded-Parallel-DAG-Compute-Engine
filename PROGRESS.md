@@ -1937,6 +1937,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
          peak at 19.21 MiB;
        - 172 of its 681 collections come from the map stage's tracked `(key, record)` pairs;
        - the timings are unchanged.
+196. **Run each stage's tasks on forked workers.**
+     - **`run_stages(..., workers, cap)`** forks a `Pool` once, before the first stage, and closes it however
+       the job ends.
+     - **Handler:** `work(plan, task)` is the handler. A task is `(stage number, input, prefix, budget,
+       partitions)`, and the worker finds the stage in the plan it forked with.
+     - **Rejected:**
+       - pickling stages, since their lambdas cannot be pickled with the standard library;
+       - a pool per stage, which would fork again at every stage for nothing.
+     - **Limitation:** a job's last records must pickle. A namedtuple `Row` does not, since its class
+       cannot be found by name.
+     - **Verified:** 98 tests pass, and all 7 seeded bugs are caught.
+       - Every job of `run_both` gives the same records on 2 workers as in this process.
+       - A job whose records are pids sees both workers and never the test process.
+       - A raised error and a task past its cap both stop the job as `TaskFailed`, after which no child is
+         left to wait for.
 
 ## Benchmarks
 

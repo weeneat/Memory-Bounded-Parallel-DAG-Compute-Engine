@@ -207,3 +207,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 192 | `cc7eb8a` | Explain running the stages | PROGRESS entry 192 |
 | 193 | `e8a59c0` | Run join and sort stages | [070](070-join-sort-stages.md) |
 | 194 | `00da2a3` | Measure join and sort stages | PROGRESS entry 194 |
+| 195 | `66e9caa` | Explain join and sort stages | [070](070-join-sort-stages.md); PROGRESS entry 195 |

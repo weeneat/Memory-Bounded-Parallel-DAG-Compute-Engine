@@ -1,7 +1,10 @@
 """Run a plan stage by stage as tasks: each runs one stage over one part of its input, reading the runs its
 parent stage spilled and spilling its own."""
 
+import functools
+
 from dagrun.dag import fuse, stages
+from dagrun.scheduler import Pool
 from dagrun.shuffle import ShuffleBuffer, group_runs, join_groups, range_of
 from dagrun.splits import read_blocks, split_ranges
 
@@ -54,12 +57,28 @@ def task_inputs(stage, results, tasks, partitions):
             for q in range(partitions)]
 
 
-def run_stages(sink, where, budget, tasks, partitions):
-    """Run the plan ending at sink in this process, a task at a time, spilling into the directory where,
-    and return its records in task order."""
-    results = {}
-    for number, stage in enumerate(stages(sink)):
-        inputs = task_inputs(stage, results, tasks, partitions)
-        results[stage] = [run_task(stage, task, f"{where}/s{number}t{t}", budget, partitions)
-                          for t, task in enumerate(inputs)]
+def work(plan, task):
+    """A worker's handler: run task, (stage number, input, prefix, budget, partitions), of plan, a list of
+    stages. A stage holds the job's functions, which pickle cannot send, so a worker has the plan from the
+    memory it forks with, and a task names its stage by number."""
+    number, given, prefix, budget, partitions = task
+    return run_task(plan[number], given, prefix, budget, partitions)
+
+
+def run_stages(sink, where, budget, tasks, partitions, workers=0, cap=None):
+    """Run the plan ending at sink a stage at a time, spilling into the directory where, and return its
+    records in task order. A stage's tasks run on that many forked workers, each limited to cap bytes of
+    address space if given, or else in this process, one at a time."""
+    plan, results = stages(sink), {}
+    handler = functools.partial(work, plan)
+    pool = Pool(handler, workers, cap) if workers else None  # forked now, so each worker has the plan
+    try:
+        for number, stage in enumerate(plan):
+            inputs = task_inputs(stage, results, tasks, partitions)
+            given = [(number, task, f"{where}/s{number}t{t}", budget, partitions)
+                     for t, task in enumerate(inputs)]
+            results[stage] = pool.map(given) if pool else list(map(handler, given))
+    finally:
+        if pool:  # a failed task too: each worker sees its socket close, exits and is reaped
+            pool.close()
     return [record for records in results[stage] for record in records]
