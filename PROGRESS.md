@@ -2194,6 +2194,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        workers still run the reference job 3.12–3.19× as fast as one process.
      - **A first run is set aside:** it gave the practicals only to the new code, and its rounds differed.
      - **Résumé:** unchanged.
+216. **Explain `run_stages` through `Run`.** `explanations/077-stages-through-run.md` logs the overlap test's
+     join.
+     - **The trace:** one worker runs every other task while the first sleeps 0.3 s, and the join's tasks
+       start 0.1 ms after the last parent commit.
+     - **Also covered:**
+       - the import inside `run_stages` that breaks the module cycle;
+       - `contextlib.closing`;
+       - why `log` defaults to `None`;
+       - `time.monotonic`;
+       - the watchdog and the six seeded bugs.
 
 ## Benchmarks
 

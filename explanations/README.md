@@ -226,3 +226,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 211 | `30035c3` | Schedule a plan's tasks across stages as their parents commit | [076](076-run-scheduler.md) |
 | 212 | `2529d8c` | Measure scheduling across stages | PROGRESS entry 212 |
 | 213 | `267f2a4` | Explain scheduling across stages | PROGRESS entry 213 |
+| 214 | `fd34186` | Run pooled plans through Run and log each attempt | [077](077-stages-through-run.md) |
+| 215 | `47072dc` | Measure run_stages through Run | PROGRESS entry 215 |
