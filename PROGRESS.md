@@ -1912,6 +1912,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - So does a sort of 9,000 rows on 4 keys, whose ties keep the file's order.
        - So does a sort of nothing.
        - A join of 1,385 pairs matches it sorted.
+194. **Measure join and sort stages (record 053).** Three jobs over the 16 MiB slice, in this process,
+     each matching `run_local`.
+     - **Sort:** 348,218 rows by `ms` take 1,051.77–1,080.51 ms, 1.34–1.37× a bounded hand-written sort,
+       at a 54.21 MiB peak against `run_local`'s 157.15.
+     - **Join:** the errors with each path's count take 837.39–843.41 ms, twice `run_local`. The counts'
+       stage shuffles all 348,218 `(path, 1)` pairs, and the file is read once per source stage.
+     - **Reference job:** 266.39–269.16 ms at 3.52 MiB, against `run_local`'s 314.57–319.23 ms at
+       149.23 MiB.
+     - **Decision:** move the tasks onto workers, then fold `reduce(SUM)` on the map side with
+       `CombineBuffer`.
 
 ## Benchmarks
 
@@ -1989,3 +1999,4 @@ quiet-host values are the rows marked "quiet".
 | `2930266` | `range_of`, 4 ranges of a range shuffle of 348,218 `(ms, path)` pairs from 4 map tasks in 4 runs and in 40, CPU 3 | 323.08–325.67 ms (4 runs), 515.98–518.79 ms (40) | 21.27 and 27.13 ms (est.) | 130.92–133.29 and 203.75–206.89 ms, a stable block-wise merge; 66.50–66.76 ms with a block index | [050](perf/050-range-reader.md) |
 | `7e9a4c1` | `run_task` on the reference job's first two stages over the 16 MiB slice: 4 map tasks into 4 partitions, then 4 reduce tasks, in this process, CPU 3 | map 228.58–231.88 ms, reduce 33.99–34.49 ms | 16.82 and 3.73 ms (est.) | 130.17–130.52 and 16.08–16.40 ms, hand-written tasks | [051](perf/051-stage-task.md) |
 | `46c8fd8` | `run_stages` on the reference job's counts over the 16 MiB slice, in this process: 4 tasks a stage, 4 partitions, 64 MiB budget, CPU 3 | 261.21–263.93 ms, 3.52 MiB peak allocated; `run_local` 321.41–322.36 ms, 149.23 MiB | 20.54 ms (est.) | 140.02–143.50 ms, hand-written tasks | [052](perf/052-run-stages.md) |
+| `e8a59c0` | `run_stages` in this process over the 16 MiB slice: a sort of 348,218 rows, a join of 99,375 errors with counts, the reference job; CPU 3 | sort 1,051.77–1,080.51 ms (54.21 MiB peak); join 837.39–843.41 ms (16.92 MiB); reference 266.39–269.16 ms (3.52 MiB) | sort 50.0 ms, join 74.5 ms (est.) | sort 782.25–786.24 ms, bounded; join 187.40–190.82 ms in memory; `run_local` 314.57–319.23 ms for the reference | [053](perf/053-join-sort-stages.md) |
