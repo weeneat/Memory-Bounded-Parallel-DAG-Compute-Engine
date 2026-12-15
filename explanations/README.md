@@ -201,3 +201,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 186 | `ec70eb7` | Explain the range reader | PROGRESS entry 186 |
 | 187 | `7e9a4c1` | Run one task of a stage | [068](068-stage-task.md) |
 | 188 | `bf7742e` | Measure the stage task | PROGRESS entry 188 |
+| 189 | `3222957` | Explain the stage task | PROGRESS entry 189 |

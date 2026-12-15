@@ -1868,6 +1868,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - `run_task`'s two outputs;
      - how prefixes keep tasks' runs apart;
      - a task's memory bound.
+190. **Run a plan's stages in order, in this process.**
+     - **`task_inputs`** gives each task its input.
+       - A `read_csv` stage gets `split_ranges`' byte ranges.
+       - A `group_by_key` stage gets, for each partition, the runs of every task of its parent stage, in
+         task order and then spill order, so each key's values keep the order they came in.
+     - **`run_stages`** runs each stage's tasks one at a time after its parents, and returns the last
+       stage's records in task order.
+     - **Decision:** run the tasks in this process first, so the driver's logic is tested before workers
+       are added. The workers will call the same `run_task`.
+     - **Verified:** 94 tests pass with 3 tasks and 4 partitions, the counts differing so that swapping
+       them shows. All 8 seeded bugs are caught.
+       - A one-stage plan matches `run_local` in order.
+       - Groups, folds by `operator.sub` and the reference job's counts match it sorted.
 
 ## Benchmarks
 
