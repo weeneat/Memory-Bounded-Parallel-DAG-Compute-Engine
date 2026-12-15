@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from dagrun.dag import SUM, Dataset, run_local, stages
-from dagrun.execute import run_stages, run_task
+from dagrun.execute import run_stages, run_task, work
 from dagrun.scheduler import TaskFailed
 from dagrun.workers import vm_size
 from dagrun.splits import split_ranges
@@ -45,6 +45,20 @@ class ExecuteTest(unittest.TestCase):
         ours = run_stages(job.node, self.spilled, 1 << 14, 3, 4)
         self.assertEqual(pooled, ours)  # 2 workers give the same records, in the same order
         return ours, run_local(job.node)
+
+    def test_a_worker_sends_a_last_stage_s_rows_as_columns_and_tuples_and_they_come_back_as_rows(self):
+        job, Row = self.rows.filter(lambda r: r.status == "404"), self.rows.node.args["row"]
+        task = (0, (0, os.path.getsize(self.path)), None, None, 3)
+        columns, fields = work(stages(job.node), task, pack=True)
+        self.assertEqual((columns, type(fields[0]), len(fields)), (Row._fields, tuple, 2250))
+        mixed = self.rows.map(lambda r: r if r.status == "200" else tuple(r))  # a Row first, then not all
+        self.assertIsInstance(work(stages(mixed.node), task, pack=True), list)
+        self.addCleanup(setattr, Row, "__reduce__", Row.__reduce__)
+        Row.__reduce__ = lambda row: 1 / 0  # before the pool forks: no worker may pickle a Row by itself
+        for plan in (job, mixed.filter(lambda r: type(r) is tuple)):
+            pooled = run_stages(plan.node, tempfile.mkdtemp(dir=self.where), 1 << 14, 3, 4, workers=2)
+            local = run_local(plan.node)
+            self.assertEqual((pooled, list(map(type, pooled))), (local, list(map(type, local))))
 
     def test_a_stage_s_tasks_run_on_every_forked_worker_and_not_in_this_process(self):
         job = self.rows.map(lambda r: os.getpid())  # each record is the pid of the process that ran its task

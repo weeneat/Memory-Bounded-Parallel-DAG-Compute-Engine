@@ -3,7 +3,7 @@ parent stage spilled and spilling its own."""
 
 import functools
 
-from dagrun.dag import fuse, stages
+from dagrun.dag import ROWS, fuse, stages
 from dagrun.scheduler import Pool
 from dagrun.shuffle import ShuffleBuffer, group_runs, join_groups, range_of
 from dagrun.splits import read_blocks, split_ranges
@@ -57,12 +57,25 @@ def task_inputs(stage, results, tasks, partitions):
             for q in range(partitions)]
 
 
-def work(plan, task):
+def work(plan, task, pack=False):
     """A worker's handler: run task, (stage number, input, prefix, budget, partitions), of plan, a list of
     stages. A stage holds the job's functions, which pickle cannot send, so a worker has the plan from the
-    memory it forks with, and a task names its stage by number."""
+    memory it forks with, and a task names its stage by number. With pack, a last stage's records that are
+    all Rows of one class go back as its columns and plain tuples: pickle then calls no Python code per row,
+    as it does for a Row (record 055)."""
     number, given, prefix, budget, partitions = task
-    return run_task(plan[number], given, prefix, budget, partitions)
+    records = run_task(plan[number], given, prefix, budget, partitions)
+    kind = type(records[0]) if pack and plan[number].shuffle is None and records else None
+    if kind in ROWS.values() and all(type(record) is kind for record in records):
+        return kind._fields, list(map(tuple, records))
+    return records
+
+
+def unpack(records):
+    """A last task's records as work returned them, Rows sent as columns and tuples made Rows again."""
+    if isinstance(records, tuple):  # a last stage's records are otherwise a list
+        return map(functools.partial(tuple.__new__, ROWS[records[0]]), records[1])  # _make, less its checks
+    return records
 
 
 def run_stages(sink, where, budget, tasks, partitions, workers=0, cap=None):
@@ -71,7 +84,7 @@ def run_stages(sink, where, budget, tasks, partitions, workers=0, cap=None):
     address space if given, or else in this process, one at a time."""
     plan, results = stages(sink), {}
     handler = functools.partial(work, plan)
-    pool = Pool(handler, workers, cap) if workers else None  # forked now, so each worker has the plan
+    pool = Pool(functools.partial(work, plan, pack=True), workers, cap) if workers else None  # forked now
     try:
         for number, stage in enumerate(plan):
             inputs = task_inputs(stage, results, tasks, partitions)
@@ -81,4 +94,4 @@ def run_stages(sink, where, budget, tasks, partitions, workers=0, cap=None):
     finally:
         if pool:  # a failed task too: each worker sees its socket close, exits and is reaped
             pool.close()
-    return [record for records in results[stage] for record in records]
+    return [record for records in results[stage] for record in unpack(records)]

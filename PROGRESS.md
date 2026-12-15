@@ -2031,6 +2031,22 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - spills beside the data, since `/tmp` is RAM here;
      - `TemporaryDirectory`;
      - what record 055 found the `Row`s cost.
+202. **Send a last stage's `Row`s from workers as columns and plain tuples.**
+     - **The worker side:** `work(plan, task, pack=True)` is now the pool's handler. When a last stage's
+       records are all `Row`s of one class, it returns `(columns, tuples)`.
+     - **The coordinator side:** `run_stages` rebuilds them with `functools.partial(tuple.__new__, Row)`.
+       Pickle then makes no Python call per row on either side.
+     - **In-process runs never pack.**
+     - **Rejected:**
+       - making the `Row` classes module globals so that pickle finds them by name, which still calls
+         namedtuple's `__new__` and `__getnewargs__` once per row;
+       - packing in this process too, which would add about 0.25 µs a row for nothing.
+     - **Verified:** 100 tests pass, and 5 of 6 seeded bugs are caught.
+       - With `Row.__reduce__` made to raise before the pool forks, a pooled job's `Row`s still come back
+         as `Row`s of `run_local`'s class.
+       - A last stage that mixes `Row`s and tuples is sent as it is.
+       - The survivor drops the last-stage check. It is equivalent, since a shuffled stage's
+         `(runs, sample)` starts with a list. The check stays to say which results are packed.
 
 ## Benchmarks
 
