@@ -26,7 +26,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 - Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
   pickle frames, and caps each worker's address space with `RLIMIT_AS`, so that an allocation past the
   cap becomes a reported task failure: four workers run CPU-bound tasks 3.6–3.8× faster than one
-  process, within 0–4% of free-running processes, and the tests catch 37 of 38 deliberately seeded
+  process, within 0–4% of free-running processes, and the tests catch 42 of 43 deliberately seeded
   bugs.
 - Built a zero-copy shuffle transport on `/dev/shm`.
   - Workers write marshalled 64 KiB record blocks into segments they own and pass `(segment, offset,
@@ -2079,6 +2079,24 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Verified:** 101 tests pass, and all 5 seeded bugs are caught, one by the suite's hang.
        - Two tasks sent to one worker come back from one `answers()` call after a 0.5 s sleep.
        - No worker holds an `anon_inode:[eventpoll]`.
+206. **Measure one selector per pool (record 057).** This is an A/B against `be3516e`, alternating
+     processes, with the coordinator on CPU 2.
+     - **Results:**
+       - **A map of one tiny task per worker** is 1.44–1.45× as fast with 1 worker (25.08 / 24.45 →
+         17.41 / 16.90 µs) and 1.42–1.48× with 4 (41.75 / 40.41 → 28.28 / 28.36 µs).
+       - **A long map's time per task and the reference job** are unchanged within the spread. The job
+         drifted 2 ms per process as the package heated, before and after alike.
+     - **Where the saving comes from:**
+       - Record 006's raw dispatcher costs the same 7.4–7.8 and 10.8–11.3 µs more with a fresh selector
+         per map.
+       - It costs as much when the selector is made and never waited on. So between maps, making and
+         closing one costs about 4.3–4.6 µs more than in a tight loop.
+       - That constant is unexplained. CPU 2 enters only C1, and kernel tracing is unavailable.
+     - **Gaps:**
+       - A map of one task is 4.36–4.49× the ideal of one round trip and 1.35–1.46× the practical; it
+         was 1.95–2.10× before.
+       - The reference job is 1.60–1.61× record 054's practical, re-run interleaved with it.
+     - **Résumé:** the pool's seeded-bug tally becomes 42 of 43 with commit 205's five.
 
 ## Benchmarks
 
@@ -2160,3 +2178,5 @@ quiet-host values are the rows marked "quiet".
 | `4028ff7` | The reference job with `sort_by` over the 64 MiB file (1,400,000 rows), 4 tasks, 4 partitions, 64 MiB budget, CPUs 2–5 | 4 workers 368.32–375.85 ms; 2 workers 633.23–644.55; in this process 1,121.63–1,142.88; workers peak at 28.0–28.3 MiB RSS | 24.01 ms on 4 cores, 82.62 on one (est.) | 229.81–232.28 ms on a `multiprocessing` pool of 4; 624.43–657.37 in this process | [054](perf/054-stages-on-workers.md) |
 | `45b62f0` | `Dataset.write` of the reference job and `collect` of the 399,678 error rows over the 64 MiB file, 4 workers, CPUs 2–5 | write 361.98–370.54 ms; collect `Row`s 1,270.33–1,289.82 ms, tuples 637.76–648.79, this process 782.08–802.85 | write 24.01 ms, collect 63.52 ms (est.) | write: `run_stages` direct 365.16–374.24 ms; collect: 649.55–658.50 ms, tuples on a `multiprocessing` pool | [055](perf/055-collect-and-write.md) |
 | `808454e` | `collect` of the 399,678 error rows of the 64 MiB file as `Row`s, 4 workers, CPUs 2–5, A/B against `45b62f0` | 815.41–823.44 ms, against 1,276.43–1,286.62 before | 63.52 ms (est.) | 659.31–663.76 ms, tuples on a `multiprocessing` pool | [056](perf/056-row-packing.md) |
+| `fb65d11` | 2,000 maps of one tiny task per worker, 1 and 4 workers, CPU 2 and separate cores, A/B against `be3516e` | 16.90–17.41 and 28.28–28.36 µs a map, against 24.45–25.08 and 40.41–41.75 before | 3.88 and 10.64 µs (est.) | 11.93–12.52 and 19.07–19.08 µs, raw dispatcher with one selector | [057](perf/057-pool-selector.md) |
+| `fb65d11` | The reference job on the 64 MiB file, 4 workers, CPUs 2–5 | 354.91–358.77 ms, as before (352.28–356.47) | 24.01 ms | 224.71–225.14 ms, record 054's, interleaved | [057](perf/057-pool-selector.md) |
