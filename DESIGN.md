@@ -109,7 +109,8 @@ Measured on this host while writing the design (CPython 3.14.4, Linux 7.0, 128 M
 - **Partition deterministically.** Python seeds `hash()` of str and bytes randomly per interpreter. Forked
   workers share the coordinator's seed, but another run would place keys differently. Use `zlib.crc32` on
   encoded keys. Merge equal keys in (map partition, run) order, so recomputed and backup attempts produce
-  identical bytes, even for float sums.
+  identical bytes, even for float sums. A sort after a shuffle therefore orders ties by map partition,
+  where `run_local` keeps the order its join or grouping produced, so compare such ties per key.
 - **Separate death from slowness.** A worker's death shows up at once as a readable `os.pidfd_open`
   descriptor or EOF on its socket. Silence does not prove a hang: one long C call such as `list.sort` over
   a full buffer holds the GIL, so even a heartbeat thread would go quiet. Heartbeat age feeds straggler

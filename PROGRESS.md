@@ -1922,6 +1922,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        149.23 MiB.
      - **Decision:** move the tasks onto workers, then fold `reduce(SUM)` on the map side with
        `CombineBuffer`.
+195. **Explain join and sort stages, and correct record 053.**
+     - **The walkthrough,** `explanations/070-join-sort-stages.md`, traces a join of the six-row file's
+       errors with each path's count, sorted by `ms`, through all five stages. It covers:
+       - the sample and its bounds, with repeated bounds and an empty sample;
+       - `part`, a closure;
+       - a generator expression that evaluates its iterable at once;
+       - comparing a `Node` with `"hash"`.
+     - **A tie-order finding:** ties of a sort after a shuffle come by map partition, as DESIGN.md's
+       merge rule makes them. `run_local` keeps its join's order instead. DESIGN.md now says so, and
+       the tests compare exact order only where ties come straight from the file.
+     - **Record 053 corrected.** Measured stage by stage (`work/peaks_probe_e8a59c0.py`):
+       - the sort's 54.21 MiB peak is mostly its returned result, 51.45 MiB, not its map buffers, which
+         peak at 19.21 MiB;
+       - 172 of its 681 collections come from the map stage's tracked `(key, record)` pairs;
+       - the timings are unchanged.
 
 ## Benchmarks
 

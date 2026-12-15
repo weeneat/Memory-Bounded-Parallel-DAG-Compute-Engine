@@ -31,9 +31,13 @@ matches when sorted.
 
 **Every staged job allocates less at its peak:** 2.9 times less for the sort, 9.9 for the join and 42 for
 the reference job.
-- **The sort holds the most:** a map task's buffer of about 87,000 keyed records.
-- **And its result:** the sort's last stage returns every record, so the driver's list of 348,218 is part
-  of the peak.
+- **The sort's and the join's peaks are almost all their results,** which `run_stages` returns as one
+  list. 51.45 of the sort's 54.21 MiB and 15.66 of the join's 16.92 MiB are still allocated when it
+  returns.
+- **Without its result,** the sort's largest stage is its map, whose buffers hold about 87,000 keyed
+  records a task: it peaks at 19.21 MiB. The join's is its counts' map, at 11.27 MiB.
+- These come from `work/peaks_probe_e8a59c0.py` (`work/peaks-probe-e8a59c0.txt`), which runs each stage's
+  tasks alone under `tracemalloc`.
 
 ## The sort
 
@@ -50,9 +54,13 @@ the reference job.
 **Their sum, 326 ms, is more than the gap of 270–294 ms.** The parts overlap a little in time saved by
 caching (an estimate).
 
-**680 collections a run, in ours and in the practical alike, come from reading the runs.**
-- Each record read back is two tracked tuples.
-- The ranges read about 2.5 times the records.
+**Ours and the practical set off about 680 collections a run, counted stage by stage in the same probe.**
+- **509 come from the sort stage's range reads,** which read about 2.5 times the records (record 050),
+  each as two tuples that `marshal` makes tracked.
+- **172 come from the map stage's buffers.**
+  - Each `(key, record)` pair holds a tuple, so CPython tracks it, and the buffers hold 348,218 of them.
+  - The record `(ms, path)` itself is not tracked, and neither is a `(path, 1)` pair. So the join's map
+    stages set off none.
 
 ## The join
 
@@ -69,7 +77,7 @@ caching (an estimate).
 **Most of the join's time is the counts' shuffle of 348,218 pairs that `reduce(SUM)` folds to 300.**
 - Milestone 3's map-side combiner, `CombineBuffer` (explanation 044), would send at most 300 per map
   task: 1,200 instead of 348,218.
-- `dag.py` already marks `SUM` as foldable on the map side.
+- `dag.py`'s comment on `SUM` already says that a planner may fold it on the map side.
 
 ## Ideal on this host (estimates)
 
@@ -111,3 +119,11 @@ single-process reference, then holds for the engine itself.
 **After that, fold `reduce(SUM)` on the map side** with milestone 3's `CombineBuffer`, where a
 `group_by_key` is followed by a `reduce` whose function is `SUM`. The join and the reference job shuffle
 348,218 and 99,375 pairs where at most 1,200 would do.
+
+## Correction
+
+**This record first put the sort's peak down to its map buffers, and all its collections down to reading
+the runs.**
+- **Peak:** measured stage by stage, the peak is mostly the returned result.
+- **Collections:** a quarter of them come from the map stage's tracked pairs.
+- **Timings:** these are unchanged.

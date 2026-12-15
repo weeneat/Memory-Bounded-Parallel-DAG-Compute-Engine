@@ -205,3 +205,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 190 | `46c8fd8` | Run a plan's stages in order in this process | [069](069-run-stages.md) |
 | 191 | `76c247d` | Measure running the stages | PROGRESS entry 191 |
 | 192 | `cc7eb8a` | Explain running the stages | PROGRESS entry 192 |
+| 193 | `e8a59c0` | Run join and sort stages | [070](070-join-sort-stages.md) |
+| 194 | `00da2a3` | Measure join and sort stages | PROGRESS entry 194 |
