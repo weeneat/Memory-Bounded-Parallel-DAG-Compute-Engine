@@ -1837,6 +1837,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - half-open ranges, ties and empty ranges;
      - how an abandoned reader closes its files;
      - the read amplification that record 050 measured.
+187. **Run one task of a stage.** This adds the module `dagrun/execute.py`.
+     - **`stage_input(stage, task)`** gives the records a task reads.
+       - A `read_csv` stage reads the lines of its byte range. It decodes each block from `read_blocks`
+         and splits it, which is safe since every block ends a line.
+       - A `group_by_key` stage reads `group_runs` of its partition's runs.
+     - **`run_task`** runs the fused stage over that input. A stage that ends the plan returns its
+       records; one that is hash-shuffled spills them through a `ShuffleBuffer` and returns its runs.
+     - **Rejected: `read_lines`.** It gives bytes lines with their newlines, while `fuse` takes str lines
+       without them, as `run_local` reads them.
+     - **Verified:** 92 tests pass, and all 7 seeded bugs are caught.
+       - Tasks over three ranges give `run_local`'s records in its order.
+       - A task writes 27 runs over 3 partitions, and each partition's task folds `a − b − c` as
+         `run_local` does.
 
 ## Benchmarks
 
