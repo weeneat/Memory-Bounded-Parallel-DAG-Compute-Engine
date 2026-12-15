@@ -46,8 +46,29 @@ class PoolTest(unittest.TestCase):
         send(second, (9, 4))
         self.assertEqual(pool.answers(), [(second, 9, True, 8)])  # waits for that worker, which answers
 
+    def test_answers_reports_each_killed_worker_once_it_is_reaped_and_replaced(self):
+        pool = self.pool(lambda task: time.sleep(task) or task, 2)
+        (first, (one, _)), (second, (two, _)) = pool.workers.items()
+        send(first, (1, 60))  # each sleeps a minute, unless killed
+        send(second, (2, 60))
+        time.sleep(0.2)  # both have read their tasks
+        send(second, (3, 0))  # left unread, so that reading its socket gives ECONNRESET, not end of file
+        os.kill(one, signal.SIGKILL)
+        os.kill(two, signal.SIGKILL)
+        deaths = []
+        while len(deaths) < 2:
+            deaths += pool.answers()
+        self.assertEqual(set(deaths), {(first, None, False, f"worker {one} was killed by signal 9"),
+                                       (second, None, False, f"worker {two} was killed by signal 9")})
+        for pid in (one, two):
+            self.assertRaises(ChildProcessError, os.waitpid, pid, os.WNOHANG)  # reaped
+        self.assertEqual((first.fileno(), second.fileno()), (-1, -1))  # closed
+        self.assertEqual(pool.map([0.01, 0]), [0.01, 0])  # on the new workers, which are waited on
+
     def test_no_worker_holds_the_coordinators_end_of_any_pair_or_its_selector(self):
         pool = self.pool(abs, 3)
+        os.kill(next(iter(pool.workers.values()))[0], signal.SIGKILL)
+        self.assertEqual(len(pool.answers()), 1)  # its death; a fourth worker is forked after the selector
         pool.map(range(3))  # one task each, so every worker has closed what it inherited
         ours = {f"socket:[{os.fstat(sock.fileno()).st_ino}]" for sock in pool.workers}
         ours.add("anon_inode:[eventpoll]")  # the selector's epoll instance
@@ -64,9 +85,12 @@ class PoolTest(unittest.TestCase):
         with self.assertRaisesRegex(TaskFailed, r"(?s)task 2 failed:.*ZeroDivisionError"):
             pool.map([1, 2, 0, 3])
 
-    def test_a_dead_worker_raises_instead_of_hanging(self):
-        pool = self.pool(lambda task: os._exit(1) if task == 2 else task, 2)
-        self.assertRaises(EOFError, pool.map, range(5))
+    def test_a_map_fails_naming_a_worker_that_died_which_is_reaped_and_replaced(self):
+        pool = self.pool(lambda task: os._exit(3) if task == 2 else task, 2)
+        with self.assertRaisesRegex(TaskFailed, r"^worker \d+ exited with status 3$") as caught:
+            pool.map(range(5))
+        self.assertRaises(ChildProcessError, os.waitpid, int(str(caught.exception).split()[1]), os.WNOHANG)
+        self.assertEqual(len(pool.workers), 2)
 
     def test_every_worker_runs_under_the_pools_memory_cap(self):
         pool = self.pool(lambda task: (os.getpid(), resource.getrlimit(resource.RLIMIT_AS)), 3, cap=2**40)

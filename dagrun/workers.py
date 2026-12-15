@@ -19,7 +19,7 @@ def start_worker(handler, inherited=(), cap=None):
     """Fork a worker that answers each (task_id, task) message with handler(task).
 
     Returns the worker's pid and the coordinator's end of their socket pair. inherited lists the
-    sockets of earlier workers: the child closes its copies, so that closing one in the coordinator
+    sockets of earlier workers and the coordinator's selector: the child closes its copies, so closing one
     is enough for that worker to see end of file and exit. cap, if given, limits the worker's address
     space to that many bytes, counting what it inherits from the coordinator: a task that allocates
     past it gets a MemoryError, which serve() reports like any other failure.

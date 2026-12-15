@@ -2105,6 +2105,20 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Inheritance:** a worker forked while a selector exists holds `anon_inode:[eventpoll]`.
      - **The code:** it covers the inlined comprehension's bytecode and the starred tuple, the five seeded
        bugs, and how the next commit will report a dead worker through `answers()`.
+208. **Reap and replace a dead worker, and report its death through `answers()`.**
+     - **The change:**
+       - on end of file or `ECONNRESET`, the pool unregisters and closes the socket and reaps the pid;
+       - it forks a replacement into the same selector;
+       - it reports `(socket, None, False, "worker N was killed by signal 9")`;
+       - `map` raises that as `TaskFailed`;
+       - every fork now hands the selector to `start_worker`, to be closed in the child.
+     - **Found by a seeded bug's test run:** Linux gives `ECONNRESET`, not end of file, when a worker dies
+       with bytes unread in its socket. A worker killed before reading its task would have crashed the
+       run, so the test now kills one worker of each kind.
+     - **Rejected:**
+       - a pidfd per worker, since the socket already shows the death;
+       - rerunning `map`'s task, since `map` has no lineage and its callers' outputs would be lost.
+     - **Verified:** 102 tests pass, and all 10 seeded bugs are caught.
 
 ## Benchmarks
 

@@ -219,3 +219,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 204 | `be3516e` | Explain sending Rows as tuples | PROGRESS entry 204 |
 | 205 | `fb65d11` | Keep one selector in the pool and let callers wait for answers | [074](074-pool-selector.md) |
 | 206 | `28e1b88` | Measure one selector per pool | PROGRESS entry 206 |
+| 207 | `3081bf4` | Explain one selector per pool | PROGRESS entry 207 |
