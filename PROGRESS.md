@@ -1979,6 +1979,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Résumé:** the bullets gain the DAG engine. Its 32 seeded bugs are 7 for `run_task`, 8 for the
        driver, 10 for join and sort and 7 for the workers. One of the workers' survived until the test of
        the workers' pids was added.
+198. **Explain the stages on workers.** `explanations/071-stages-on-workers.md` traces the six-row job on
+     2 workers, printing each task message and its pickled size, the pid that runs each task and each
+     stage's results, then a failing job's `TaskFailed` with no child left. It covers:
+     - why a task names its stage by number;
+     - `functools.partial`;
+     - one pool for the whole job;
+     - how `close` ends idle and busy workers, with SIGPIPE ignored;
+     - the cap;
+     - what must pickle;
+     - a pitfall the trace met: a forked child inherits unflushed stdout buffers.
 
 ## Benchmarks
 

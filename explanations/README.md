@@ -208,3 +208,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 193 | `e8a59c0` | Run join and sort stages | [070](070-join-sort-stages.md) |
 | 194 | `00da2a3` | Measure join and sort stages | PROGRESS entry 194 |
 | 195 | `66e9caa` | Explain join and sort stages | [070](070-join-sort-stages.md); PROGRESS entry 195 |
+| 196 | `4028ff7` | Run each stage's tasks on forked workers | [071](071-stages-on-workers.md) |
+| 197 | `cd9986f` | Measure the stages on workers | PROGRESS entry 197 |
