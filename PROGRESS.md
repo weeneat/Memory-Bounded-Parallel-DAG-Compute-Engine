@@ -1859,6 +1859,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        `heapq.merge`, each measured before.
      - **Also found:** `read_blocks`' 128 KiB blocks make the fused stage faster than reading the whole
        file: 163 ms against record 044's 184.
+189. **Explain the stage task.** `explanations/068-stage-task.md` traces two map tasks over a six-row file
+     into two partitions, and a reduce task per partition that folds `/a` to 7 − 5 − 2 = 0 as
+     `run_local` does. It covers:
+     - `*task` unpacking;
+     - why decoding block by block is safe in UTF-8;
+     - the trailing empty line;
+     - `run_task`'s two outputs;
+     - how prefixes keep tasks' runs apart;
+     - a task's memory bound.
 
 ## Benchmarks
 

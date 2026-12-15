@@ -199,3 +199,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 184 | `2930266` | Read a key range of a range shuffle's runs | [067](067-range-reader.md) |
 | 185 | `690eb66` | Measure the range reader | PROGRESS entry 185 |
 | 186 | `ec70eb7` | Explain the range reader | PROGRESS entry 186 |
+| 187 | `7e9a4c1` | Run one task of a stage | [068](068-stage-task.md) |
+| 188 | `bf7742e` | Measure the stage task | PROGRESS entry 188 |
