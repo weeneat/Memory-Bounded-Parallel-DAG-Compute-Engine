@@ -2097,6 +2097,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
          was 1.95–2.10× before.
        - The reference job is 1.60–1.61× record 054's practical, re-run interleaved with it.
      - **Résumé:** the pool's seeded-bug tally becomes 42 of 43 with commit 205's five.
+207. **Explain one selector per pool.** `explanations/074-pool-selector.md` traces `Pool(double, 2)` through
+     two maps and one `answers()` under `strace`, before and after.
+     - **The system calls:** one `epoll_create1` per `map` before, and one in `Pool()` after.
+     - **The forks:** the `/proc/self/stat` read after each fork is CPython's count of threads.
+     - **`answers`:** a worker answering twice gives both answers from one `epoll_wait`.
+     - **Inheritance:** a worker forked while a selector exists holds `anon_inode:[eventpoll]`.
+     - **The code:** it covers the inlined comprehension's bytecode and the starred tuple, the five seeded
+       bugs, and how the next commit will report a dead worker through `answers()`.
 
 ## Benchmarks
 

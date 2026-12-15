@@ -217,3 +217,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 202 | `808454e` | Send a last stage's Rows from workers as tuples | [073](073-row-packing.md) |
 | 203 | `11878fb` | Measure sending Rows as tuples | PROGRESS entry 203 |
 | 204 | `be3516e` | Explain sending Rows as tuples | PROGRESS entry 204 |
+| 205 | `fb65d11` | Keep one selector in the pool and let callers wait for answers | [074](074-pool-selector.md) |
+| 206 | `28e1b88` | Measure one selector per pool | PROGRESS entry 206 |
