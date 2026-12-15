@@ -2056,6 +2056,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        is level with one process and 1.24× the practical.
      - **What is left:** 166–170 ms more than tuples, of which the measured steps explain about 118 ms.
      - **Résumé:** the hot-path bullet gains this fix.
+204. **Explain sending `Row`s as tuples.** `explanations/073-row-packing.md` traces one task over the
+     six-row file with and without `pack`. The plain pickle has 5 `REDUCE`s and the packed one none, and
+     the packed one is disassembled. It covers:
+     - each condition of `kind`;
+     - the `all` check and the seeded bug that showed the test needed a `Row` first;
+     - `tuple.__new__` through `functools.partial`;
+     - the equivalent survivor;
+     - why the coordinator's unpickling stays serial.
 
 ## Benchmarks
 
