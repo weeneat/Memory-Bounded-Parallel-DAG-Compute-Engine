@@ -22,29 +22,35 @@ class Pool:
         for _ in range(n):
             pid, sock = start_worker(handler, list(self.workers), cap)
             self.workers[sock] = pid, Receiver(sock)
+        self.selector = selectors.DefaultSelector()  # made after the forks, so no worker holds a copy
+        for sock in self.workers:
+            self.selector.register(sock, selectors.EVENT_READ)
 
     def close(self):
         """Close every socket, so each worker exits after its current task, and reap them all."""
+        self.selector.close()
         for sock in self.workers:
             sock.close()
         for pid, _ in self.workers.values():
             os.waitpid(pid, 0)
         self.workers = {}
 
+    def answers(self):
+        """Wait until some worker has sent bytes or died, and return the answers they complete, each (socket,
+        task_id, ok, value): value is the result, or for a task that failed, its traceback."""
+        return [(key.fileobj, *answer) for key, _ in self.selector.select()
+                for answer in self.workers[key.fileobj][1].receive()]
+
     def map(self, tasks):
         """Run tasks, one at a time on each worker, and return their results in task order."""
         todo, idle = list(enumerate(tasks))[::-1], list(self.workers)  # pop() takes the first task
         results = [None] * len(todo)
-        with selectors.DefaultSelector() as selector:
-            for sock in self.workers:
-                selector.register(sock, selectors.EVENT_READ)
-            while todo or len(idle) < len(self.workers):
-                while todo and idle:
-                    send(idle.pop(), todo.pop())
-                for key, _ in selector.select():  # sockets with bytes or end of file to read
-                    for task_id, ok, value in self.workers[key.fileobj][1].receive():
-                        if not ok:
-                            raise TaskFailed(f"task {task_id} failed:\n{value}")
-                        results[task_id] = value
-                        idle.append(key.fileobj)
+        while todo or len(idle) < len(self.workers):
+            while todo and idle:
+                send(idle.pop(), todo.pop())
+            for sock, task_id, ok, value in self.answers():
+                if not ok:
+                    raise TaskFailed(f"task {task_id} failed:\n{value}")
+                results[task_id] = value
+                idle.append(sock)
         return results

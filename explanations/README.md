@@ -216,3 +216,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 201 | `8de5b34` | Explain collect and write on workers | PROGRESS entry 201 |
 | 202 | `808454e` | Send a last stage's Rows from workers as tuples | [073](073-row-packing.md) |
 | 203 | `11878fb` | Measure sending Rows as tuples | PROGRESS entry 203 |
+| 204 | `be3516e` | Explain sending Rows as tuples | PROGRESS entry 204 |

@@ -2064,6 +2064,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - `tuple.__new__` through `functools.partial`;
      - the equivalent survivor;
      - why the coordinator's unpickling stays serial.
+205. **Keep one selector in the pool and let a caller wait for answers (milestone 5 begins).**
+     - **`Pool.__init__`** registers every worker's socket with one selector. It makes the selector after
+       the forks, so no worker holds a copy of its epoll file.
+     - **`answers()`** waits on that selector and returns every answer one read completes, each with the
+       socket it came on. `map` now uses it.
+     - **Why:** milestone 5's scheduler keeps tasks of several stages in flight and replaces dead workers.
+       It must wait across calls, and the pool that forks a replacement must own the selector the
+       replacement joins.
+     - **Rejected:**
+       - a selector per run in the scheduler, which would split the workers' bookkeeping between two
+         classes;
+       - adding pidfds to the selector now, since end of file already shows a death.
+     - **Verified:** 101 tests pass, and all 5 seeded bugs are caught, one by the suite's hang.
+       - Two tasks sent to one worker come back from one `answers()` call after a 0.5 s sleep.
+       - No worker holds an `anon_inode:[eventpoll]`.
 
 ## Benchmarks
 

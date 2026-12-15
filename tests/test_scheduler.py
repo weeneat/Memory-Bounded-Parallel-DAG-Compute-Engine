@@ -1,8 +1,10 @@
 import os
 import resource
 import signal
+import time
 import unittest
 
+from dagrun.ipc import send
 from dagrun.scheduler import Pool, TaskFailed
 
 
@@ -34,10 +36,21 @@ class PoolTest(unittest.TestCase):
                 for pid in pids:  # reaped, so no longer a child of this process
                     self.assertRaises(ChildProcessError, os.waitpid, pid, os.WNOHANG)
 
-    def test_no_worker_holds_the_coordinators_end_of_any_pair(self):
+    def test_answers_waits_for_a_worker_and_returns_every_answer_one_read_completes(self):
+        pool = self.pool(lambda task: task * 2, 2)
+        first, second = pool.workers
+        send(first, (7, 10))
+        send(first, (8, -1))
+        time.sleep(0.5)  # the worker answers both long before this ends, so one read takes both
+        self.assertEqual(pool.answers(), [(first, 7, True, 20), (first, 8, True, -2)])
+        send(second, (9, 4))
+        self.assertEqual(pool.answers(), [(second, 9, True, 8)])  # waits for that worker, which answers
+
+    def test_no_worker_holds_the_coordinators_end_of_any_pair_or_its_selector(self):
         pool = self.pool(abs, 3)
         pool.map(range(3))  # one task each, so every worker has closed what it inherited
         ours = {f"socket:[{os.fstat(sock.fileno()).st_ino}]" for sock in pool.workers}
+        ours.add("anon_inode:[eventpoll]")  # the selector's epoll instance
         for pid, _ in pool.workers.values():
             fds = os.listdir(f"/proc/{pid}/fd")
             self.assertFalse({os.readlink(f"/proc/{pid}/fd/{fd}") for fd in fds} & ours)
