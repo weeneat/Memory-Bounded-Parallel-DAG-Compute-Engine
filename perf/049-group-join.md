@@ -10,7 +10,51 @@
 | State | 2026-12-15 03:24:17: load 0.24, package 70 °C, MemAvailable 2,664 MiB; `top` at 03:23:35 showed nothing busy. At 03:24:25: load 0.36, package 84 °C |
 | Workload | **The reference job's shuffle.** Four map tasks each take a quarter of the 16 MiB slice's 99,375 error pairs `(path, 1)`, 300 distinct paths, and spill them into 4 partitions. **Budgets:** 64 MiB gives each partition 4 runs and 48 blocks in all, 37,707 bytes compressed and 2,806,290 marshalled; 1 MiB gives each partition 24 runs. **The join's right side** is each path's count over all 348,218 rows, 300 pairs, shuffled the same way; the join gives 99,375 pairs. Each case covers all 4 partitions; outputs are drained with `deque(maxlen=0)`. `gc.collect()` before each run, with `gc.callbacks` counting collections; 7 runs per case, interleaved |
 
-## Results
+## Correction: rerun without the input held
+
+**The runs below held the probe's 99,375 input pairs in a list while timing.** Record 050 found that
+every collection walks such a list. The probe now deletes it before timing, and was run twice more.
+- **When:** 2026-12-15 03:35:12, load 0.42, package 79 °C, MemAvailable 2,624 MiB; at 03:35:20, load 0.51,
+  package 94 °C.
+- **Files:** the rerun is `work/readers-probe-f13c352.txt`; the first runs are in
+  `work/readers-probe-f13c352-errors-held.txt`.
+
+| Case | Rerun 1 | Rerun 2 | First runs, input held |
+| --- | --- | --- | --- |
+| Runs drained, 64 MiB | 9.76 ms [9.57–10.84] | 10.02 ms [9.94–10.08] | 12.50–12.53 ms |
+| Merge drained, 64 MiB | 29.26 ms [29.08–30.45] | 29.84 ms [29.37–31.40] | 32.73–33.61 ms |
+| **`group_runs`, 64 MiB** | **33.18 ms** [32.71–34.73] | **34.29 ms** [33.83–35.38] | 36.39–36.84 ms |
+| Practical: block-wise, 64 MiB | 15.28 ms [15.20–16.59] | 15.52 ms [15.31–17.25] | 19.00–19.09 ms |
+| In memory, unbounded, 64 MiB | 17.01 ms [16.82–19.11] | 17.17 ms [17.01–19.35] | 21.31–21.34 ms |
+| Runs drained, 1 MiB | 8.98 ms [8.97–9.32] | 9.36 ms [9.26–9.56] | 8.85–9.05 ms |
+| Merge drained, 1 MiB | 48.10 ms [45.60–49.12] | 47.68 ms [46.24–49.44] | 51.50–52.59 ms |
+| **`group_runs`, 1 MiB** | **50.10 ms** [49.41–54.69] | **50.91 ms** [49.50–58.90] | 55.71–57.57 ms |
+| Practical: block-wise, 1 MiB | 19.87 ms [19.58–24.09] | 20.02 ms [19.66–28.95] | 24.94–25.16 ms |
+| In memory, unbounded, 1 MiB | 20.89 ms [20.58–23.36] | 21.01 ms [20.67–23.48] | 25.85–26.14 ms |
+| **`join_groups`, 64 MiB** | **41.86 ms** [41.25–42.85] | **43.02 ms** [41.82–43.43] | 45.04–45.12 ms |
+| The same join with nested loops | 41.14 ms [39.97–41.94] | 39.84 ms [39.73–41.72] | 43.32–43.56 ms |
+| Practical join: block-wise, nested | 22.12 ms [22.06–22.30] | 23.64 ms [22.34–24.22] | 25.67–25.88 ms |
+| `zlib.decompress` of the 48 blocks | 1.41 ms [1.40–1.44] | 1.41 ms [1.40–1.47] | 1.39–1.40 ms |
+| `marshal.loads` of them, all kept | 12.30 ms [12.25–13.67] | 12.20 ms [12.09–12.85] | 16.55–17.08 ms |
+
+**Only the cases that set off collections changed.** The 1 MiB runs, which set off none, drain in the same
+time. Walking the 99,375-slot list cost about 0.086 ms per collection: (12.50 − 9.76) ÷ 32.
+
+**The corrected gaps:**
+
+| Case | Measured | Ideal (est.) | × ideal | Practical | × practical |
+| --- | --- | --- | --- | --- | --- |
+| `group_runs`, 64 MiB | 33.18 / 34.29 ms | 3.23 ms | 10.3× / 10.6× | 15.28 / 15.52 ms | **2.17× / 2.21×** |
+| `group_runs`, 1 MiB | 50.10 / 50.91 ms | 4.52 ms | 11.1× / 11.3× | 19.87 / 20.02 ms | **2.52× / 2.54×** |
+| `join_groups`, 64 MiB | 41.86 / 43.02 ms | 3.73 ms | 11.2× / 11.5× | 22.12 / 23.64 ms | **1.89× / 1.82×** |
+
+**The conclusions stand.**
+- `heapq.merge` takes 19.50–19.82 ms of `group_runs` with 4 runs a partition, and 38.32–39.12 ms with 24,
+  by subtraction.
+- The block-wise merge is now the larger share faster.
+- Nested loops in the join saved 0.72 and 3.18 ms, too unsteady to act on.
+
+## Results, first runs (input held)
 
 **Medians of 7, from two runs of the probe:**
 

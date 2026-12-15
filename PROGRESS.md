@@ -1814,6 +1814,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Also:** removed a third blank line before `merge_runs`.
      - **Verified:** 90 tests pass, and all 7 seeded bugs are caught. Among them is a truth test for an
        open end, which the split at key 0 catches.
+185. **Measure the range reader (record 050), and correct record 049.**
+     - **Times:** `range_of`'s 4 ranges take 323.08–325.67 ms over 348,218 pairs in 4 runs, and
+       515.98–518.79 ms in 40. That is 2.44–2.55× a stable block-wise practical, and 15–19× the ideal
+       (estimates).
+     - **Each range merges the runs from their starts.** The 4 ranges merge 2.50 times the pairs, and
+       the last range alone reads everything, so a sort stage cannot take less than a whole merge,
+       however many workers share it.
+     - **An index of each block's offset and last key would halve the practical with 4 runs.** It saves
+       only 20–21% with 40 short runs, whose blocks at the bounds are read twice.
+     - **Decision:** give each run that index, after its end marker, before milestone 6. Finish the
+       executor first.
+     - **A probe's own lists slowed what it timed.** Every collection walks a list held while timing,
+       and the 348,218 input pairs doubled a read of the runs.
+     - **Record 049's probe held its 99,375 pairs the same way.** Rerun without them, `group_runs` takes
+       33.18–34.29 and 50.10–50.91 ms, 2.17–2.54× the practical, and the join 41.86–43.02 ms.
 
 ## Benchmarks
 
@@ -1887,4 +1902,5 @@ quiet-host values are the rows marked "quiet".
 | `4650f00` | `ShuffleBuffer` of the reference job's 99,375 map output pairs into 4 partitions, one spill, CPU 3 | 73.07 ms [72.17–77.94] | 10.3 ms (est.) | 41.62 ms, an inline partition, sort and `write_run` | [046](perf/046-shuffle-buffer.md) |
 | `486940a` | `ShuffleBuffer` of the reference job's 99,375 map output pairs, one spill, against `4650f00`, alternating, CPU 3 | 65.75–66.99 ms (was 74.01–74.81) | 10.3 ms (est.) | 44.30–45.26 ms, an inline partition, sort and `write_run` | [047](perf/047-batch-charge.md) |
 | `e2814eb` | `ShuffleBuffer` with stride 256 of 348,218 `(ms, path)` pairs in one partition, 64 MiB and 2 MiB budgets, CPU 3 | 230.18 and 193.79 ms, against 229.81 and 193.13 without a stride | 14 µs for the sample (est.) | The same slice; the split is within 0.5% and 3.5% of even | [048](perf/048-range-sample.md) |
-| `f13c352` | `group_runs` and `join_groups` over the reference job's 99,375 error pairs from 4 map tasks in 4 partitions, CPU 3 | 36.39–36.84 ms (4 runs a partition), 55.71–57.57 ms (24); join 45.04–45.12 ms | 3.23, 4.52 and 3.73 ms (est.) | 19.00–19.09, 24.94–25.16 and 25.67–25.88 ms, a stable block-wise merge | [049](perf/049-group-join.md) |
+| `f13c352` | `group_runs` and `join_groups` over the reference job's 99,375 error pairs from 4 map tasks in 4 partitions, CPU 3 | 33.18–34.29 ms (4 runs a partition), 50.10–50.91 ms (24); join 41.86–43.02 ms; rerun with the probe's input no longer held | 3.23, 4.52 and 3.73 ms (est.) | 15.28–15.52, 19.87–20.02 and 22.12–23.64 ms, a stable block-wise merge | [049](perf/049-group-join.md) |
+| `2930266` | `range_of`, 4 ranges of a range shuffle of 348,218 `(ms, path)` pairs from 4 map tasks in 4 runs and in 40, CPU 3 | 323.08–325.67 ms (4 runs), 515.98–518.79 ms (40) | 21.27 and 27.13 ms (est.) | 130.92–133.29 and 203.75–206.89 ms, a stable block-wise merge; 66.50–66.76 ms with a block index | [050](perf/050-range-reader.md) |
