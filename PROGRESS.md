@@ -26,7 +26,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 - Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
   pickle frames, and caps each worker's address space with `RLIMIT_AS`, so that an allocation past the
   cap becomes a reported task failure: four workers run CPU-bound tasks 3.6–3.8× faster than one
-  process, within 0–4% of free-running processes, and the tests catch 42 of 43 deliberately seeded
+  process, within 0–4% of free-running processes, and the tests catch 52 of 53 deliberately seeded
   bugs.
 - Built a zero-copy shuffle transport on `/dev/shm`.
   - Workers write marshalled 64 KiB record blocks into segments they own and pass `(segment, offset,
@@ -2119,6 +2119,19 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - a pidfd per worker, since the socket already shows the death;
        - rerunning `map`'s task, since `map` has no lineage and its callers' outputs would be lost.
      - **Verified:** 102 tests pass, and all 10 seeded bugs are caught.
+209. **Measure what a worker's death costs (record 058).**
+     - **Results:**
+       - From SIGKILL until `answers()` reports the death, reaped and replaced, takes 698.5–717.0 µs,
+         against 429.4–437.4 µs for plain CPython's kill, `waitpid` and fork: 1.63–1.64×. The ideal is
+         about 330 µs, from record 000's C cycle at 16.8 MiB.
+       - About 256 µs is the victim's exit, and `Pool.start` is 372–377 µs.
+       - `ru_minflt` shows where the gap is: a new `Receiver` zeroes its 256 KiB buffer on pages just made
+         copy-on-write by the fork (78 faults, 111–115 µs against 5 µs without a fork), and registering
+         copies 30 more.
+       - The normal path is unchanged within the thermal drift.
+     - **Decision:** keep it. Two deaths add about 1.4 ms to the reference job. Reusing the dead worker's
+       `Receiver` (about 100 µs per death, an estimate) and one buffer for all workers are recorded.
+     - **Résumé:** the pool's seeded-bug tally becomes 52 of 53 with commit 208's ten.
 
 ## Benchmarks
 
@@ -2202,3 +2215,4 @@ quiet-host values are the rows marked "quiet".
 | `808454e` | `collect` of the 399,678 error rows of the 64 MiB file as `Row`s, 4 workers, CPUs 2–5, A/B against `45b62f0` | 815.41–823.44 ms, against 1,276.43–1,286.62 before | 63.52 ms (est.) | 659.31–663.76 ms, tuples on a `multiprocessing` pool | [056](perf/056-row-packing.md) |
 | `fb65d11` | 2,000 maps of one tiny task per worker, 1 and 4 workers, CPU 2 and separate cores, A/B against `be3516e` | 16.90–17.41 and 28.28–28.36 µs a map, against 24.45–25.08 and 40.41–41.75 before | 3.88 and 10.64 µs (est.) | 11.93–12.52 and 19.07–19.08 µs, raw dispatcher with one selector | [057](perf/057-pool-selector.md) |
 | `fb65d11` | The reference job on the 64 MiB file, 4 workers, CPUs 2–5 | 354.91–358.77 ms, as before (352.28–356.47) | 24.01 ms | 224.71–225.14 ms, record 054's, interleaved | [057](perf/057-pool-selector.md) |
+| `107d069` | SIGKILL of an idle worker until its death is reported, reaped and replaced; pool of 4, CPUs 2–5 | 698.5–717.0 µs a death | about 330 µs (est.) | 429.4–437.4 µs, kill, `waitpid` and fork in CPython | [058](perf/058-worker-death.md) |
