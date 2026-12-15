@@ -1881,6 +1881,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        them shows. All 8 seeded bugs are caught.
        - A one-stage plan matches `run_local` in order.
        - Groups, folds by `operator.sub` and the reference job's counts match it sorted.
+191. **Measure running the stages (record 052).** The workload is the reference job's counts over the
+     16 MiB slice.
+     - **Time:** `run_stages`, in this process, takes 261.21–263.93 ms against `run_local`'s
+       321.41–322.36. That is 1.84–1.87× the hand-written tasks and 12.7–12.8× the ideal (an estimate).
+     - **Memory:** it allocates 3.52 MiB at its peak against `run_local`'s 149.23 MiB, as each task holds
+       only a block, a batch and its buffer.
+     - **The driver adds nothing measurable** to record 051's tasks.
+     - **The résumé bullets wait** until the workers run the job end to end.
 
 ## Benchmarks
 
@@ -1957,3 +1965,4 @@ quiet-host values are the rows marked "quiet".
 | `f13c352` | `group_runs` and `join_groups` over the reference job's 99,375 error pairs from 4 map tasks in 4 partitions, CPU 3 | 33.18–34.29 ms (4 runs a partition), 50.10–50.91 ms (24); join 41.86–43.02 ms; rerun with the probe's input no longer held | 3.23, 4.52 and 3.73 ms (est.) | 15.28–15.52, 19.87–20.02 and 22.12–23.64 ms, a stable block-wise merge | [049](perf/049-group-join.md) |
 | `2930266` | `range_of`, 4 ranges of a range shuffle of 348,218 `(ms, path)` pairs from 4 map tasks in 4 runs and in 40, CPU 3 | 323.08–325.67 ms (4 runs), 515.98–518.79 ms (40) | 21.27 and 27.13 ms (est.) | 130.92–133.29 and 203.75–206.89 ms, a stable block-wise merge; 66.50–66.76 ms with a block index | [050](perf/050-range-reader.md) |
 | `7e9a4c1` | `run_task` on the reference job's first two stages over the 16 MiB slice: 4 map tasks into 4 partitions, then 4 reduce tasks, in this process, CPU 3 | map 228.58–231.88 ms, reduce 33.99–34.49 ms | 16.82 and 3.73 ms (est.) | 130.17–130.52 and 16.08–16.40 ms, hand-written tasks | [051](perf/051-stage-task.md) |
+| `46c8fd8` | `run_stages` on the reference job's counts over the 16 MiB slice, in this process: 4 tasks a stage, 4 partitions, 64 MiB budget, CPU 3 | 261.21–263.93 ms, 3.52 MiB peak allocated; `run_local` 321.41–322.36 ms, 149.23 MiB | 20.54 ms (est.) | 140.02–143.50 ms, hand-written tasks | [052](perf/052-run-stages.md) |
