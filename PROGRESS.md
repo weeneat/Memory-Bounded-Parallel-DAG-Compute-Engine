@@ -2010,6 +2010,18 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - A job's spill directory appears beside its input during the run and is gone afterwards.
        - `write` runs its 4 map tasks on 4 workers.
      - **Résumé:** the DAG bullet counts 40 seeded bugs.
+200. **Measure `collect` and `write` (record 055).** The workload is the 64 MiB file on 4 workers.
+     - **`write`:** the reference job takes 361.98–370.54 ms, the same as `run_stages` with `csv.writer`
+       (0.99×).
+     - **Collecting the 399,678 error rows as `Row`s:** 1,270.33–1,289.82 ms. That is twice the same rows
+       as tuples, 1.6 times this process's 782.08–802.85 ms, and 1.93–1.99× the practical, which sends
+       tuples and makes `Row`s in the coordinator.
+     - **Cause:** `__reduce__` and `_row` are a Python call per row on each side. That adds 146 ms in
+       each worker and 435 ms in the coordinator, whose unpickling is serial.
+     - **Decision:** workers send a last stage's `Row`s as columns and tuples, rebuilt with
+       `functools.partial(tuple.__new__, Row)`, which takes 95.61 ms per 400,000 against `_make`'s
+       132.77.
+     - **Résumé:** unchanged.
 
 ## Benchmarks
 
@@ -2089,3 +2101,4 @@ quiet-host values are the rows marked "quiet".
 | `46c8fd8` | `run_stages` on the reference job's counts over the 16 MiB slice, in this process: 4 tasks a stage, 4 partitions, 64 MiB budget, CPU 3 | 261.21–263.93 ms, 3.52 MiB peak allocated; `run_local` 321.41–322.36 ms, 149.23 MiB | 20.54 ms (est.) | 140.02–143.50 ms, hand-written tasks | [052](perf/052-run-stages.md) |
 | `e8a59c0` | `run_stages` in this process over the 16 MiB slice: a sort of 348,218 rows, a join of 99,375 errors with counts, the reference job; CPU 3 | sort 1,051.77–1,080.51 ms (54.21 MiB peak); join 837.39–843.41 ms (16.92 MiB); reference 266.39–269.16 ms (3.52 MiB) | sort 50.0 ms, join 74.5 ms (est.) | sort 782.25–786.24 ms, bounded; join 187.40–190.82 ms in memory; `run_local` 314.57–319.23 ms for the reference | [053](perf/053-join-sort-stages.md) |
 | `4028ff7` | The reference job with `sort_by` over the 64 MiB file (1,400,000 rows), 4 tasks, 4 partitions, 64 MiB budget, CPUs 2–5 | 4 workers 368.32–375.85 ms; 2 workers 633.23–644.55; in this process 1,121.63–1,142.88; workers peak at 28.0–28.3 MiB RSS | 24.01 ms on 4 cores, 82.62 on one (est.) | 229.81–232.28 ms on a `multiprocessing` pool of 4; 624.43–657.37 in this process | [054](perf/054-stages-on-workers.md) |
+| `45b62f0` | `Dataset.write` of the reference job and `collect` of the 399,678 error rows over the 64 MiB file, 4 workers, CPUs 2–5 | write 361.98–370.54 ms; collect `Row`s 1,270.33–1,289.82 ms, tuples 637.76–648.79, this process 782.08–802.85 | write 24.01 ms, collect 63.52 ms (est.) | write: `run_stages` direct 365.16–374.24 ms; collect: 649.55–658.50 ms, tuples on a `multiprocessing` pool | [055](perf/055-collect-and-write.md) |
