@@ -211,3 +211,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 196 | `4028ff7` | Run each stage's tasks on forked workers | [071](071-stages-on-workers.md) |
 | 197 | `cd9986f` | Measure the stages on workers | PROGRESS entry 197 |
 | 198 | `dbe8ffb` | Explain the stages on workers | PROGRESS entry 198 |
+| 199 | `45b62f0` | Run collect and write on forked workers | [072](072-collect-and-write.md) |
+| 200 | `b852f08` | Measure collect and write on workers | PROGRESS entry 200 |

@@ -2022,6 +2022,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        `functools.partial(tuple.__new__, Row)`, which takes 95.61 ms per 400,000 against `_make`'s
        132.77.
      - **Résumé:** unchanged.
+201. **Explain `collect` and `write` on workers.** `explanations/072-collect-and-write.md` traces the
+     six-row file through `collect` on 2 workers and `write` of the reference job, with one `Row`'s pickle
+     disassembled. It covers:
+     - why a runtime namedtuple cannot be pickled by name;
+     - `__reduce__` and `REDUCE`;
+     - the import inside `collect` that breaks a cycle;
+     - spills beside the data, since `/tmp` is RAM here;
+     - `TemporaryDirectory`;
+     - what record 055 found the `Row`s cost.
 
 ## Benchmarks
 
