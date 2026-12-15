@@ -204,3 +204,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 189 | `3222957` | Explain the stage task | PROGRESS entry 189 |
 | 190 | `46c8fd8` | Run a plan's stages in order in this process | [069](069-run-stages.md) |
 | 191 | `76c247d` | Measure running the stages | PROGRESS entry 191 |
+| 192 | `cc7eb8a` | Explain running the stages | PROGRESS entry 192 |

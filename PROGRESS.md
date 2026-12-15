@@ -1897,6 +1897,21 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - run prefixes;
      - the loop variable that outlives the loop and names the last stage;
      - what the driver holds in memory and on disk.
+193. **Run join and sort stages.**
+     - **A join task** reads partition q's runs from each of its two parents and merge-joins their
+       groups.
+     - **A sort task** reads one key range of its parent's runs with `range_of`. A stage that feeds a sort
+       spills `(key, record)` pairs into one partition and samples every 256th key. Every shuffled task
+       now returns `(runs, sample)`.
+     - **`task_inputs` cuts a sort's ranges at equal steps through the parent's sorted sample.** An empty
+       sample gives one open range.
+     - **Rejected: removing repeated bounds.** Keys need not be hashable, and the empty ranges that
+       repeated bounds give are correct.
+     - **Verified:** 96 tests pass, and all 10 seeded bugs are caught.
+       - The reference job, `sort_by` included, matches `run_local` in order.
+       - So does a sort of 9,000 rows on 4 keys, whose ties keep the file's order.
+       - So does a sort of nothing.
+       - A join of 1,385 pairs matches it sorted.
 
 ## Benchmarks
 

@@ -2,40 +2,56 @@
 parent stage spilled and spilling its own."""
 
 from dagrun.dag import fuse, stages
-from dagrun.shuffle import ShuffleBuffer, group_runs
+from dagrun.shuffle import ShuffleBuffer, group_runs, join_groups, range_of
 from dagrun.splits import read_blocks, split_ranges
+
+STRIDE = 256  # a range shuffle samples every 256th key of each run, within 3.5% of even (record 048)
 
 
 def stage_input(stage, task):
-    """The records one task of stage reads: the lines of its byte range of the file, for a read_csv stage,
-    or else the groups of its partition's runs."""
+    """The records one task of stage reads: the lines of its byte range of the file, for a read_csv stage;
+    a join of two partitions' groups; a sort's key range of its runs; or the groups of its partition's."""
     head = stage.nodes[0]
     if head.op == "read_csv":
         blocks = read_blocks(head.args["path"], *task)  # each block ends a line, so none is cut in two
         return (line for block in blocks for line in block.decode().split("\n"))
-    return group_runs(task)
+    if head.op == "join":
+        return join_groups(group_runs(task[0]), group_runs(task[1]))
+    return range_of(*task) if head.op == "sort_by" else group_runs(task)
 
 
 def run_task(stage, task, prefix, budget, partitions):
     """Run one task of stage on its input, task. Return its records if the stage ends the plan, or else
-    the runs it spilled by hash partition, each (partition, path, size)."""
+    the runs it spilled, each (partition, path, size), and their sample of keys."""
     records = fuse(stage)(stage_input(stage, task))
     if stage.shuffle is None:
         return list(records)
-    buffer = ShuffleBuffer(prefix, budget, partitions)
+    if stage.shuffle == "hash":
+        buffer = ShuffleBuffer(prefix, budget, partitions)
+    else:  # a sort_by node: its key orders the records, in one partition sampled for the ranges' bounds
+        key, buffer = stage.shuffle.args["fn"], ShuffleBuffer(prefix, budget, 1, STRIDE)
+        records = ((key(record), record) for record in records)
     buffer.extend(records)
     buffer.spill()
-    return buffer.runs
+    return buffer.runs, buffer.sample
 
 
 def task_inputs(stage, results, tasks, partitions):
-    """The input of each task of stage: tasks byte ranges of the file, or each partition's runs from
-    every task of the parent stage, in task order, then spill order, so a key's values keep theirs."""
-    head = stage.nodes[0]
+    """The input of each task of stage: tasks byte ranges of the file; or each partition's runs from every
+    task of each parent stage, in task order, then spill order, so a key's values keep theirs; or, for a
+    sort, its parent's runs and one of the key ranges cut at equal steps through the sorted sample."""
+    head, parents = stage.nodes[0], stage.parents
     if head.op == "read_csv":
         return split_ranges(head.args["path"], tasks)
-    runs = [run for result in results[stage.parents[0]] for run in result]
-    return [[path for p, path, _ in runs if p == q] for q in range(partitions)]
+
+    def part(parent, q):
+        return [path for runs, _ in results[parent] for p, path, _ in runs if p == q]
+    if head.op == "sort_by":
+        sample = sorted(key for _, keys in results[parents[0]] for key in keys)
+        bounds = [sample[len(sample) * q // partitions] for q in range(1, partitions)] if sample else []
+        return [(part(parents[0], 0), low, high) for low, high in zip([None, *bounds], [*bounds, None])]
+    return [tuple(part(parent, q) for parent in parents) if head.op == "join" else part(parents[0], q)
+            for q in range(partitions)]
 
 
 def run_stages(sink, where, budget, tasks, partitions):
