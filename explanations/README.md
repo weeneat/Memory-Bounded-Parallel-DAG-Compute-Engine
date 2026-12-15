@@ -196,3 +196,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 181 | `f13c352` | Group and join a hash shuffle's runs | [066](066-group-join.md) |
 | 182 | `3a40516` | Measure grouping and joining | PROGRESS entry 182 |
 | 183 | `9dd4fef` | Explain grouping and joining | PROGRESS entry 183 |
+| 184 | `2930266` | Read a key range of a range shuffle's runs | [067](067-range-reader.md) |
+| 185 | `690eb66` | Measure the range reader | PROGRESS entry 185 |

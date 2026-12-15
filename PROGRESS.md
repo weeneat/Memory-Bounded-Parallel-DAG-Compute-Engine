@@ -1829,6 +1829,14 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        and the 348,218 input pairs doubled a read of the runs.
      - **Record 049's probe held its 99,375 pairs the same way.** Rerun without them, `group_runs` takes
        33.18–34.29 and 50.10–50.91 ms, 2.17–2.54× the practical, and the join 41.86–43.02 ms.
+186. **Explain the range reader.** `explanations/067-range-reader.md` traces two map tasks' runs through two
+     ranges split at a bound from their sample, and one range with both ends. A wrapped `read_run` prints
+     each pair the merge pulls. It covers:
+     - `dropwhile` and `takewhile`, and the pair `takewhile` loses;
+     - closures, and `is not None` against truth;
+     - half-open ranges, ties and empty ranges;
+     - how an abandoned reader closes its files;
+     - the read amplification that record 050 measured.
 
 ## Benchmarks
 
