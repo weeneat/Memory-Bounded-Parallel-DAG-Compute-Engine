@@ -223,3 +223,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 208 | `107d069` | Reap and replace a dead worker and report its death | [075](075-worker-death.md) |
 | 209 | `52445c7` | Measure what a worker's death costs | PROGRESS entry 209 |
 | 210 | `a5ad55a` | Explain reaping and replacing a dead worker | PROGRESS entry 210 |
+| 211 | `30035c3` | Schedule a plan's tasks across stages as their parents commit | [076](076-run-scheduler.md) |
+| 212 | `2529d8c` | Measure scheduling across stages | PROGRESS entry 212 |

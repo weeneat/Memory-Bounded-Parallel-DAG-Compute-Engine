@@ -2166,6 +2166,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
          the engine shuffles all 1.4 M pairs;
        - it is 17.2–17.7× an ideal of 85.30 ms, estimated from record 054's per-row figures;
        - the reference job is 1.60–1.64× its practical.
+213. **Explain scheduling across stages.** `explanations/076-run-scheduler.md` traces `Run` on 12 rows through
+     three stages on 2 workers, pass by pass:
+     - stages are sized when their parents complete;
+     - attempts are numbered across stages;
+     - a reduce partition gets no runs;
+     - a pass finds nothing ready;
+     - answers arrive out of order but return in task order.
+     It covers `ready()`'s rule, the generator and `zip`'s pull order, the guard on `answers()` and the ten
+     seeded bugs.
 
 ## Benchmarks
 
