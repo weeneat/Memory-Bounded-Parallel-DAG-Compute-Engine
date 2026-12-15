@@ -2132,6 +2132,16 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Decision:** keep it. Two deaths add about 1.4 ms to the reference job. Reusing the dead worker's
        `Receiver` (about 100 µs per death, an estimate) and one buffer for all workers are recorded.
      - **Résumé:** the pool's seeded-bug tally becomes 52 of 53 with commit 208's ten.
+210. **Explain reaping and replacing a dead worker.** `explanations/075-worker-death.md` traces two SIGKILLed
+     workers under `strace`.
+     - **The two deaths:** A had read its task, so its end of file shows as `EPOLLHUP` and a `recvfrom` of 0.
+       B had a task unread, so it shows `EPOLLERR` and `ECONNRESET`, from `unix_release_sock`.
+     - **The fd numbers:** each replacement reuses the dead socket's number, which is why `unregister` must
+       come first.
+     - **Reaping:** `wait4` reports the signal.
+     - **Also covered:** `os.waitstatus_to_exitcode`, the cost-free `try` of Python 3.11, why a `map` that
+       failed leaves its pool unfit for another `map`, record 058's copy-on-write faults and the ten seeded
+       bugs.
 
 ## Benchmarks
 

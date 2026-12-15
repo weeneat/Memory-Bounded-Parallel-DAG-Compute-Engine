@@ -220,3 +220,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 205 | `fb65d11` | Keep one selector in the pool and let callers wait for answers | [074](074-pool-selector.md) |
 | 206 | `28e1b88` | Measure one selector per pool | PROGRESS entry 206 |
 | 207 | `3081bf4` | Explain one selector per pool | PROGRESS entry 207 |
+| 208 | `107d069` | Reap and replace a dead worker and report its death | [075](075-worker-death.md) |
+| 209 | `52445c7` | Measure what a worker's death costs | PROGRESS entry 209 |
