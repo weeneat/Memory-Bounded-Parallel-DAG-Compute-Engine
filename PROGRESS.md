@@ -2155,6 +2155,17 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - **Verified:** 104 tests pass, and all 10 seeded bugs are caught, two by the suite's hang.
        - A three-stage job ending in `sort_by` gives `run_local`'s exact order.
        - Its seven attempts spill under `s0t0a0`–`s0t2a2` and `s1t0a3`–`s1t3a6`.
+212. **Measure scheduling across stages (record 059).** `Run` is measured against one `Pool.map` per stage at
+     `30035c3`, on 4 workers and the 64 MiB file.
+     - **Reference job:** level, once the order is controlled: 373.34 / 380.34 ms against 377.50 / 379.24.
+       A 5 ms difference in the first probe followed the second place in each round.
+     - **Record 053's join:** 0.2–1.0% faster, since its two independent parent stages share the workers.
+     - **`Run.inputs`:** 0.35–1.14 ms a run.
+     - **Gaps:**
+       - the join is 2.00–2.02× a new parallel practical, which combines counts in its map tasks where
+         the engine shuffles all 1.4 M pairs;
+       - it is 17.2–17.7× an ideal of 85.30 ms, estimated from record 054's per-row figures;
+       - the reference job is 1.60–1.64× its practical.
 
 ## Benchmarks
 
@@ -2239,3 +2250,4 @@ quiet-host values are the rows marked "quiet".
 | `fb65d11` | 2,000 maps of one tiny task per worker, 1 and 4 workers, CPU 2 and separate cores, A/B against `be3516e` | 16.90–17.41 and 28.28–28.36 µs a map, against 24.45–25.08 and 40.41–41.75 before | 3.88 and 10.64 µs (est.) | 11.93–12.52 and 19.07–19.08 µs, raw dispatcher with one selector | [057](perf/057-pool-selector.md) |
 | `fb65d11` | The reference job on the 64 MiB file, 4 workers, CPUs 2–5 | 354.91–358.77 ms, as before (352.28–356.47) | 24.01 ms | 224.71–225.14 ms, record 054's, interleaved | [057](perf/057-pool-selector.md) |
 | `107d069` | SIGKILL of an idle worker until its death is reported, reaped and replaced; pool of 4, CPUs 2–5 | 698.5–717.0 µs a death | about 330 µs (est.) | 429.4–437.4 µs, kill, `waitpid` and fork in CPython | [058](perf/058-worker-death.md) |
+| `30035c3` | The reference job and record 053's join on the 64 MiB file, 4 workers, CPUs 2–5, `Run` against one `map` per stage | reference level (373.34–380.34 against 377.50–379.24 ms); join 1,469.32–1,510.10 against 1,472.51–1,526.13 ms | 24.01 and 85.30 ms (est.) | 231.28–236.36 and 735.53–745.90 ms | [059](perf/059-run-scheduler.md) |
