@@ -11,7 +11,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   round trips in C) and against the fastest equivalent CPython code, tracing each gap through
   bytecode, system calls and page faults; re-measured every record after finding that stuck
   background processes had halved single-core speed.
-- Profiled and fixed three hot paths:
+- Profiled and fixed four hot paths:
   - line input became 3.4–3.7× faster (106 → 29–32 ns a line, level with CPython's fastest line
     loop) by moving per-line Python work into per-block work;
   - coordinator–worker round trips became 1.7× faster (26.5 → 15.3 µs) after `strace` showed glibc
@@ -20,6 +20,9 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
     (183–185 → 51–53 and 171–172 → 30 ns a row): specialized bytecode showed 30 instructions per
     row, so marshal's C code now packs and parses whole blocks. The blocks are cut by a guess-and-step
     search that looks up 3.5 rows in each block of 1,255.
+  - collecting rows from workers became 1.56× faster (1,276–1,287 → 815–823 ms for 399,678 rows):
+    pickling each namedtuple ran Python code per row in the workers and again in the coordinator, so
+    workers now send a batch's column names once with plain tuples.
 - Built a fork-based worker pool that multiplexes AF_UNIX socket pairs with epoll and length-prefixed
   pickle frames, and caps each worker's address space with `RLIMIT_AS`, so that an allocation past the
   cap becomes a reported task failure: four workers run CPU-bound tasks 3.6–3.8× faster than one
@@ -2047,6 +2050,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - A last stage that mixes `Row`s and tuples is sent as it is.
        - The survivor drops the last-stage check. It is equivalent, since a shuffled stage's
          `(runs, sample)` starts with a list. The check stays to say which results are packed.
+203. **Measure sending `Row`s as tuples (record 056).** This is an A/B against `45b62f0` on the 64 MiB
+     file's 399,678 error rows, 4 workers.
+     - **Result:** collecting `Row`s takes 815.41–823.44 ms against 1,276.43–1,286.62, 1.56× faster. That
+       is level with one process and 1.24× the practical.
+     - **What is left:** 166–170 ms more than tuples, of which the measured steps explain about 118 ms.
+     - **Résumé:** the hot-path bullet gains this fix.
 
 ## Benchmarks
 
@@ -2127,3 +2136,4 @@ quiet-host values are the rows marked "quiet".
 | `e8a59c0` | `run_stages` in this process over the 16 MiB slice: a sort of 348,218 rows, a join of 99,375 errors with counts, the reference job; CPU 3 | sort 1,051.77–1,080.51 ms (54.21 MiB peak); join 837.39–843.41 ms (16.92 MiB); reference 266.39–269.16 ms (3.52 MiB) | sort 50.0 ms, join 74.5 ms (est.) | sort 782.25–786.24 ms, bounded; join 187.40–190.82 ms in memory; `run_local` 314.57–319.23 ms for the reference | [053](perf/053-join-sort-stages.md) |
 | `4028ff7` | The reference job with `sort_by` over the 64 MiB file (1,400,000 rows), 4 tasks, 4 partitions, 64 MiB budget, CPUs 2–5 | 4 workers 368.32–375.85 ms; 2 workers 633.23–644.55; in this process 1,121.63–1,142.88; workers peak at 28.0–28.3 MiB RSS | 24.01 ms on 4 cores, 82.62 on one (est.) | 229.81–232.28 ms on a `multiprocessing` pool of 4; 624.43–657.37 in this process | [054](perf/054-stages-on-workers.md) |
 | `45b62f0` | `Dataset.write` of the reference job and `collect` of the 399,678 error rows over the 64 MiB file, 4 workers, CPUs 2–5 | write 361.98–370.54 ms; collect `Row`s 1,270.33–1,289.82 ms, tuples 637.76–648.79, this process 782.08–802.85 | write 24.01 ms, collect 63.52 ms (est.) | write: `run_stages` direct 365.16–374.24 ms; collect: 649.55–658.50 ms, tuples on a `multiprocessing` pool | [055](perf/055-collect-and-write.md) |
+| `808454e` | `collect` of the 399,678 error rows of the 64 MiB file as `Row`s, 4 workers, CPUs 2–5, A/B against `45b62f0` | 815.41–823.44 ms, against 1,276.43–1,286.62 before | 63.52 ms (est.) | 659.31–663.76 ms, tuples on a `multiprocessing` pool | [056](perf/056-row-packing.md) |
