@@ -58,8 +58,8 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 - Built a lazy `Dataset` API whose plans fuse narrow operators into one pass per partition, are cut into
   hash- and range-shuffled stages at `group_by_key`, `join` and `sort_by`, and run stage by stage on the
   forked pool.
-  - **Correctness:** results match a single-process reference. The tests catch all 32 bugs seeded into
-    the executor, after one survivor showed a gap that a new test closed.
+  - **Correctness:** results match a single-process reference. The tests catch all 40 bugs seeded into
+    the executor and its API, after one survivor showed a gap that a new test closed.
   - **Speed:** on a 64 MiB, 1.4-million-row log, four workers run the reference job (filter, count by
     path, sort) 3.0× as fast as one process, within 1.6× of hand-written tasks on a `multiprocessing`
     pool, with each worker under 29 MiB RSS. Forking and the final sort stage take about 5 ms of the
@@ -77,7 +77,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Vertical slice | Done | Newline-aligned input splits (commit 3); line reading level with the CPython floor on a quiet host (commit 6, record 007); framed messages over socket pairs (commit 8); forked workers that answer tasks until end of file (commit 13); a pool on epoll (commit 17); a parallel word count equal to one `Counter` for 1–4 workers, across a word cut by the even split and a missing final newline (commit 32). |
 | Zero-copy and caps | Done | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61); against `multiprocessing.Queue`, the same wall time at 97.9 MiB and 1.51–1.56× faster at 489.6 MiB, with 1.5× less CPU at both (commit 84, record 019). |
 | Spill and external sort | Done | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). Counting the same log's rows by path, every count equals `uniq -c`'s: with the combiner in 4.68–5.41 s, 16 runs, 7,654 bytes spilled and workers at 15.4–16.4 MiB; without it in 26.56–28.80 s, 576 runs, 11,559,940 bytes and 64.4–67.4 MiB (commits 113–131, record 032). |
-| DAG and stages | In progress | Checked so far: a hand-built cyclic graph is rejected with the cycle named (commit 138); the reference job's printed plan has three stages (commit 156). Stages now run on forked workers, each after its parents finish, and match `run_local` for map, filter, group, reduce, join and sort (commits 193 and 196). Still to come: `collect` and `write` on the engine. |
+| DAG and stages | Done | A hand-built cyclic graph is rejected with the cycle named (commit 138). The reference job's printed plan has three stages (commit 156). `collect` and `write` run each stage on forked workers after its parents finish, and the results match the single-process reference for map, filter, group, reduce, join and sort (commits 193, 196 and 199). A sort's ties after a shuffle come by map partition, as DESIGN.md's merge rule makes them, so those are compared per key. |
 | Lineage and speculation | Planned | — |
 | Measure and present | Planned | — |
 
@@ -1989,6 +1989,27 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      - the cap;
      - what must pickle;
      - a pitfall the trace met: a forked child inherits unflushed stdout buffers.
+199. **Run `collect` and `write` on forked workers; milestone 4 is done.**
+     - **The engine:** both run the plan with `run_stages` on 4 workers by default, each stage as 4 tasks
+       and 4 partitions, or in this process with `workers=0`.
+     - **Spills** go to a temporary directory: `collect`'s beside the first file the plan reads, and
+       `write`'s beside its output, so they land on a disk.
+     - **`Row`s pickle.** `read_csv` makes one `Row` class per tuple of columns, kept in `ROWS`, and gives
+       it a `__reduce__` that rebuilds a row through `_row(columns, fields)`. So a `Row` sent by a worker
+       comes back as the coordinator's own class.
+     - **Rejected:**
+       - spilling in `tempfile`'s default `/tmp`, which is RAM here;
+       - sending `Row`s back as plain tuples, which would lose their fields;
+       - pickling the class by name, which no module holds.
+     - **Still in the coordinator:** `write` gathers the records there. DESIGN.md's sort tasks write part
+       files that are joined in order, which comes next.
+     - **Verified:** 99 tests pass, and all 8 seeded bugs are caught.
+       - The API tests now run on 4 workers.
+       - A filter's calls are counted in this process with `workers=0`.
+       - A `Row` from a worker is this process's class.
+       - A job's spill directory appears beside its input during the run and is gone afterwards.
+       - `write` runs its 4 map tasks on 4 workers.
+     - **Résumé:** the DAG bullet counts 40 seeded bugs.
 
 ## Benchmarks
 

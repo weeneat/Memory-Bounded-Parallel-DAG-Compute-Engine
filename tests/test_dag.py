@@ -67,10 +67,24 @@ class DatasetTest(unittest.TestCase):
         fields = [row.split(",") for row in self.rows]
         kept = [(f[2], int(f[4])) for f in fields if f[3].startswith("50")]
         expected = sorted(kept, key=lambda kv: (-kv[1], kv[0]))
-        self.assertEqual(errors.collect(), expected)
-        self.assertEqual(len(calls), 200)
-        first = Dataset.read_csv(self.path, self.columns).collect()[0]
+        self.assertEqual(errors.collect(), expected)  # on 4 workers, whose filters append to their own calls
+        self.assertEqual((errors.collect(workers=0), len(calls)), (expected, 200))  # here: each row once
+        rows = Dataset.read_csv(self.path, self.columns)
+        first = rows.collect()[0]  # a Row pickled by a worker comes back as this process's class
         self.assertEqual((first.path, first.status, first._fields), ("/api/items/0", "200", self.columns))
+        self.assertIs(type(first), rows.node.args["row"])
+
+    def test_collect_and_write_run_on_workers_and_spill_beside_the_data_leaving_nothing_there(self):
+        here = os.path.dirname(self.path)
+        before, rows = sorted(os.listdir(here)), Dataset.read_csv(self.path, self.columns)
+        seen = rows.map(lambda r: [name[:13] for name in os.listdir(here)]).collect(workers=0)  # mid-run
+        self.assertIn("dagrun-spill-", seen[0])
+        job = rows.map(lambda r: (os.getpid(), 1)).group_by_key().map(lambda kv: (kv[0],))  # spills pairs
+        job.write(os.path.join(here, "pids.csv"))  # one line for each pid that ran a map task
+        with open(os.path.join(here, "pids.csv")) as f:
+            pids = {int(line) for line in f}
+        self.assertEqual((len(pids), os.getpid() in pids), (4, False))  # 4 tasks, one on each worker
+        self.assertEqual(sorted(os.listdir(here)), sorted(before + ["pids.csv"]))  # no spill directory left
 
     def test_group_by_key_and_reduce_count_errors_per_path_as_the_reference_job_does(self):
         job = (Dataset.read_csv(self.path, self.columns).filter(lambda r: r.status.startswith("5"))

@@ -6,9 +6,17 @@ import functools
 import graphlib
 import itertools
 import operator
+import os
+import tempfile
 
 _ids = itertools.count(1)
 SUM = operator.add  # associative and commutative, so a planner may also fold it map-side
+ROWS = {}  # read_csv's Row class for each tuple of columns, made once, so workers rebuild rows as this one
+
+
+def _row(columns, fields):
+    """How pickle rebuilds a Row sent by a worker: by its columns, since no module holds its class."""
+    return ROWS[columns]._make(fields)
 
 
 class Node:
@@ -47,7 +55,11 @@ class Dataset:
     @classmethod
     def read_csv(cls, path, columns):
         """The rows of the CSV file at path, each a namedtuple of str fields named by columns."""
-        return cls(Node("read_csv", path=path, row=collections.namedtuple("Row", columns)))
+        columns = tuple(columns)
+        if columns not in ROWS:
+            ROWS[columns] = collections.namedtuple("Row", columns)
+            ROWS[columns].__reduce__ = lambda row: (_row, (row._fields, tuple(row)))
+        return cls(Node("read_csv", path=path, row=ROWS[columns]))
 
     def then(self, op, **args):
         return Dataset(Node(op, [self.node], **args))
@@ -78,15 +90,25 @@ class Dataset:
         """Return the plan's stages, one line each, as describe() prints them."""
         return describe(stages(self.node))
 
-    def collect(self):
-        """Run the plan and return this Dataset's records as a list."""
-        return run_local(self.node)
+    def collect(self, workers=4, budget=64 << 20, cap=None, spill_dir=None):
+        """Run the plan and return this Dataset's records as a list. Each stage runs as that many tasks on
+        as many forked workers, or in this process if workers is 0. A task spills its records past 80% of
+        budget bytes, by default beside the first file the plan reads, on a disk unlike /tmp here; cap, if
+        given, limits each worker's address space."""
+        from dagrun.execute import run_stages  # here, since that module imports this one
+        if spill_dir is None:
+            spill_dir = os.path.dirname(os.path.abspath(
+                next(node.args["path"] for node in order(self.node) if node.op == "read_csv")))
+        with tempfile.TemporaryDirectory(prefix="dagrun-spill-", dir=spill_dir) as where:
+            return run_stages(self.node, where, budget, max(workers, 1), max(workers, 1), workers, cap)
 
-    def write(self, path):
-        """Run the plan and write this Dataset's records to path as CSV, one line per record: each record a
-        sequence of fields, str() of each, quoted where a field holds a comma, quote or line break."""
+    def write(self, path, workers=4, budget=64 << 20, cap=None):
+        """Run the plan as collect does, spilling beside path, and write this Dataset's records to path as
+        CSV, one line per record: each record a sequence of fields, str() of each, quoted where a field
+        holds a comma, quote or line break."""
+        records = self.collect(workers, budget, cap, os.path.dirname(os.path.abspath(path)))
         with open(path, "w", encoding="utf-8", newline="") as f:
-            csv.writer(f, lineterminator="\n").writerows(run_local(self.node))
+            csv.writer(f, lineterminator="\n").writerows(records)
 
 
 WIDE = {"group_by_key", "join", "sort_by"}  # operators that read their input shuffled: each starts a stage
