@@ -1850,6 +1850,15 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - Tasks over three ranges give `run_local`'s records in its order.
        - A task writes 27 runs over 3 partitions, and each partition's task folds `a − b − c` as
          `run_local` does.
+188. **Measure the stage task (record 051).** The workload is the reference job's first two stages over
+     the 16 MiB slice, run in this process.
+     - **Map tasks:** 4 take 228.58–231.88 ms, 1.75–1.78× a hand-written task that writes the same
+       runs. They are the fused stage, 162.62–163.87 ms, plus record 047's buffer.
+     - **Reduce tasks:** 4 take 33.99–34.49 ms, 2.07–2.14× the block-wise practical.
+     - **`run_task` adds nothing measurable.** Its gaps are making `Row`s, the charge and
+       `heapq.merge`, each measured before.
+     - **Also found:** `read_blocks`' 128 KiB blocks make the fused stage faster than reading the whole
+       file: 163 ms against record 044's 184.
 
 ## Benchmarks
 
@@ -1925,3 +1934,4 @@ quiet-host values are the rows marked "quiet".
 | `e2814eb` | `ShuffleBuffer` with stride 256 of 348,218 `(ms, path)` pairs in one partition, 64 MiB and 2 MiB budgets, CPU 3 | 230.18 and 193.79 ms, against 229.81 and 193.13 without a stride | 14 µs for the sample (est.) | The same slice; the split is within 0.5% and 3.5% of even | [048](perf/048-range-sample.md) |
 | `f13c352` | `group_runs` and `join_groups` over the reference job's 99,375 error pairs from 4 map tasks in 4 partitions, CPU 3 | 33.18–34.29 ms (4 runs a partition), 50.10–50.91 ms (24); join 41.86–43.02 ms; rerun with the probe's input no longer held | 3.23, 4.52 and 3.73 ms (est.) | 15.28–15.52, 19.87–20.02 and 22.12–23.64 ms, a stable block-wise merge | [049](perf/049-group-join.md) |
 | `2930266` | `range_of`, 4 ranges of a range shuffle of 348,218 `(ms, path)` pairs from 4 map tasks in 4 runs and in 40, CPU 3 | 323.08–325.67 ms (4 runs), 515.98–518.79 ms (40) | 21.27 and 27.13 ms (est.) | 130.92–133.29 and 203.75–206.89 ms, a stable block-wise merge; 66.50–66.76 ms with a block index | [050](perf/050-range-reader.md) |
+| `7e9a4c1` | `run_task` on the reference job's first two stages over the 16 MiB slice: 4 map tasks into 4 partitions, then 4 reduce tasks, in this process, CPU 3 | map 228.58–231.88 ms, reduce 33.99–34.49 ms | 16.82 and 3.73 ms (est.) | 130.17–130.52 and 16.08–16.40 ms, hand-written tasks | [051](perf/051-stage-task.md) |
