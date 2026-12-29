@@ -2260,6 +2260,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([68](perf/068-parts.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/085-parts.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+233. **W5-09 · Interrupt two active workers during the reference job.** Choose the second worker from current output owners to exercise loss of a committed map as well as running tasks.
+     Verified 112 tests and the sorted oracle in [069](perf/069-two-kills.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 
