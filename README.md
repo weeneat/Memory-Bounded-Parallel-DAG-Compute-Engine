@@ -1,19 +1,70 @@
-# dagrun: a memory-bounded parallel DAG compute engine
+# dagrun
 
-`dagrun` is a single-host data engine in the style of a small Spark, built in pure Python 3.10+ with
-only the standard library, for Linux. When finished, a lazy pipeline such as
-`Dataset.read_csv(...).filter(...).group_by_key().reduce(SUM).sort_by(...).write(...)` compiles into a
-DAG of stages. Forked worker processes run its partitions in parallel under kernel-enforced memory
-caps, exchange shuffle data through `/dev/shm` instead of pickled pipes, spill sorted runs to disk when
-their buffers fill and recompute lost partitions from lineage after a crash.
+Count server errors by path on one Linux host. Four forked workers filter a file, combine
+integer counts, exchange sorted partitions and order the result by descending count.
+A failed worker costs the partitions it owned that still have readers waiting for them.
 
-It is a learning project, built in small commits that are each tested, benchmarked against this
-machine's limits and explained.
+## Try a complete job
 
-## Status
+Use Linux and Python 3.10+ with the standard library. Run from this checkout on a writable
+filesystem with `/dev/shm` mounted. The demo writes a tiny CSV and a timeline under `work/`.
 
-Five milestones are verified. Run `python3 -m bench.reference` for the three-stage example. [PROGRESS.md](PROGRESS.md) logs every commit
-with its verification, its perf record and the résumé wording it supports.
+```sh
+mkdir -p work
+printf 'GET,/a,503\nGET,/b,500\nGET,/a,500\nGET,/b,200\n' > work/demo.csv
+python3 - <<'PY'
+from pathlib import Path
+from dagrun.dag import Dataset, SUM
+from dagrun.telemetry import timeline
+
+job = (Dataset.read_csv("work/demo.csv", ("method", "path", "status"))
+       .filter(lambda row: row.status.startswith("5"))
+       .map(lambda row: (row.path, 1))
+       .group_by_key().reduce(SUM)
+       .sort_by(lambda pair: (-pair[1], pair[0])))
+print(job.explain())
+attempts = []
+job.write("work/errors.csv", workers=2, budget=16 << 20, cap=128 << 20, log=attempts)
+Path("work/demo.svg").write_text(timeline(attempts))
+print(Path("work/errors.csv").read_text(), end="")
+PY
+```
+
+Expect three stages followed by `/a,2` and `/b,1`. Open `work/demo.svg` to see each attempt.
+Use `job.collect(workers=0)` for local execution on small inputs. Input is simple UTF-8,
+one row per line, no header, embedded commas or quoting. Output uses CSV quoting.
+
+## What the engine guarantees
+
+- Plans are lazy. Fork after defining the plan so workers inherit lambdas. Use a single-threaded
+  coordinator and trusted, deterministic functions. A retry can repeat external side effects.
+- A length-prefixed Unix socket carries task metadata and results. Each worker sets its supplied
+  `RLIMIT_AS` before serving. This caps virtual address space including inherited mappings.
+  Object charges approximate memory. Nested objects, hot groups and merge fan-in can still
+  exhaust the cap. An allocation failure raises a task error. Only the kernel enforces the limit.
+- Shuffle buffers spill at an estimated 80% threshold in batches. Explicit SUM permits regrouping.
+  Use operator.add for strict order. Up to 16 attempts can each place 4 MiB of tail blocks in
+  tmpfs. Additional runs go to compressed disk files. This 64 MiB allowance is per pooled job.
+  Concurrent jobs share the mount's capacity. Readers map at most 64 KiB per shared block.
+- EOF or reset triggers replacement. The coordinator invalidates the dead worker's shuffle
+  outputs and pins files still needed by active readers. It rebuilds missing inputs on demand.
+  The ninth unexpected death aborts the job. A spare worker may race a task past twice the
+  stage median. Only the first success wins. Controlled cancellation keeps earlier commits.
+- `collect` materializes results. `write` streams winning parts in order and atomically replaces
+  the destination inode. Existing permissions are not preserved. There is no fsync guarantee.
+  Keep input files unchanged throughout execution. Coordinator death loses the in-memory plan.
+
+## Acceptance
+
+```sh
+./bench.sh --small    # 16 MiB job and full 100/500 MiB IPC comparison
+./bench.sh            # 2 GiB sort, both aggregates, IPC, scaling, two SIGKILLs
+```
+
+Allow four logical CPUs, GNU sort (`gnusort` or GNU `sort`), awk, uniq, Git, several GiB of
+free disk and enough tmpfs for the transfer comparison. Run one suite at a time per checkout.
+The driver prints a new `work/accept-…` directory. A successful run produces `summary.json`,
+raw timings and one CSV, JSON attempt log and SVG for each scaling and recovery trial.
 
 ## Documents
 

@@ -2332,6 +2332,11 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([78](perf/078-replay-audit.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/095-replay-audit.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+253. **Document the runnable DAG and its resource boundaries.** Replaced the stale milestone-one introduction with a tested four-row
+     example. The lazy plan printed three stages and two capped workers wrote /a,2 and /b,1.
+     ElementTree found six SVG titles, one per attempt. Included separate collection and
+     streaming limits because treating the cap as a total RSS guarantee would be misleading.
+     The full suite is documented separately from the demo. No performance or résumé change.
 
 ## Benchmarks
 

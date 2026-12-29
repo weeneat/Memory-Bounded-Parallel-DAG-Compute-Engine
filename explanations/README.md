@@ -264,4 +264,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 249 | `e103c31` | Test crash limits and verify only winning files survive | [094](094-failure-checks.md) |
 | 250 | `314354c` | Measure and explain W6-08 | PROGRESS entry 250 |
 | 251 | `e97fc5c` | Audit each worker limit and count every replay | [095](095-replay-audit.md) |
-| 252 | pending | Measure and explain W6-09 | PROGRESS entry 252 |
+| 252 | `4fa79b0` | Measure and explain W6-09 | PROGRESS entry 252 |
+| 253 | this commit | Document the runnable DAG and its resource boundaries | PROGRESS entry 253 |
