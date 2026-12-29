@@ -138,3 +138,12 @@ class ExecuteTest(unittest.TestCase):
                 self.rows.map(lambda r: 1 / 0).write(out, workers=2)
             with open(out, "rb") as f:
                 self.assertEqual(f.read(), b'"a,b"\n' * 9000)
+
+    def test_log_counts_partial_rows_and_terminal_rows(self):
+        job = self.rows.map(lambda r: (r.path, 1)).group_by_key().reduce(SUM)
+        log = []
+        job.write(self.where + "/counts", workers=2, log=log)
+        maps = [r[6] for r in log if r[0] == 0 and r[-1] == "committed"]
+        self.assertEqual(sum(m["records"] for m in maps), 26)
+        self.assertTrue(all(m["shared"] and not m["runs"] for m in maps))
+        self.assertEqual(sum(r[6]["records"] for r in log if r[0] and r[-1] == "committed"), 13)

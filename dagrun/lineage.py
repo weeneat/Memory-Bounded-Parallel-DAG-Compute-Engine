@@ -7,7 +7,7 @@ import statistics
 from pathlib import Path
 import time
 
-from dagrun.execute import task_inputs, unpack
+from dagrun.execute import Report, task_inputs, unpack
 from dagrun.ipc import send
 from dagrun.scheduler import TaskFailed
 from dagrun.shm import SHM
@@ -16,7 +16,7 @@ from dagrun.shm import SHM
 class Run:
     """One run of plan, a list of stages, on pool. A task is a stage and an index into its inputs; an attempt
     is one try at a task on one worker, spilling under a prefix of its own. log gets a row per attempt: stage
-    number, task, attempt, worker pid, start and end times, outcome."""
+    number, task, attempt, worker pid, start and end times, metrics, outcome."""
 
     def __init__(self, plan, where, budget, tasks, partitions, pool, log=None):
         self.plan, self.where, self.budget, self.pool = plan, where, budget, pool
@@ -51,9 +51,9 @@ class Run:
             yield from ((stage, t) for t in range(self.size[stage])
                         if t not in self.done[stage] and (stage, t) not in busy)
 
-    def finish(self, sock, outcome):
+    def finish(self, sock, outcome, stats=None):
         stage, t, attempt, start, pid = self.running.pop(sock)
-        self.log.append((self.plan.index(stage), t, attempt, pid, start, time.monotonic(), outcome))
+        self.log.append((self.plan.index(stage), t, attempt, pid, start, time.monotonic(), stats or {}, outcome))
         if outcome == "committed":
             self.durations[stage].append(self.log[-1][5] - start)
         return stage, t, attempt
@@ -127,7 +127,8 @@ class Run:
                     if sock in self.running:
                         self.finish(sock, "failed")
                     raise TaskFailed(value if attempt is None else f"attempt {attempt} failed:\n{value}")
-                stage, t, _ = self.finish(sock, "committed")
+                value, stats = value if isinstance(value, Report) else (value, {})
+                stage, t, _ = self.finish(sock, "committed", stats)
                 self.done[stage][t] = sock, value, attempt
                 self.cancel(stage, t)
             self.reclaim()

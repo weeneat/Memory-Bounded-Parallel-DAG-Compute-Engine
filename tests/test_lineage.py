@@ -51,7 +51,7 @@ class RunTest(unittest.TestCase):
         job = few.map(slow_first).join(few.map(lambda r: (r.key, -int(r.value))))  # stages 0 and 1, then 2
         run = self.start(job)
         self.assertEqual(sorted(run.records()), sorted(run_local(job.node)))
-        spans = [[(start, end) for s, _, _, _, start, end, _ in run.log if s == n] for n in range(3)]
+        spans = [[(start, end) for s, _, _, _, start, end, *_ in run.log if s == n] for n in range(3)]
         self.assertTrue(any(a < d and c < b for a, b in spans[0] for c, d in spans[1]))  # parents overlap
         parents_end = max(end for _, end in spans[0] + spans[1])
         self.assertGreaterEqual(min(start for start, _ in spans[2]), parents_end)  # the join waits for both

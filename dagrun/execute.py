@@ -1,15 +1,17 @@
 """Run a plan stage by stage as tasks: each runs one stage over one part of its input, reading the runs its
 parent stage spilled and spilling its own."""
 
+from collections import namedtuple
 import contextlib
 import csv
 import functools
 import os
-from dagrun.segments import owned
+import resource
 from sys import getsizeof
 
 from dagrun.dag import ROWS, fuse, stages
 from dagrun.scheduler import Pool
+from dagrun.segments import owned
 from dagrun.shuffle import ShuffleBuffer, group_runs, join_groups, range_of
 from dagrun.splits import read_blocks, split_ranges
 
@@ -45,17 +47,25 @@ def partials(records, limit):
     yield from totals.items()
 
 
-def run_task(stage, task, prefix, budget, partitions, segment=None):
+def run_task(stage, task, prefix, budget, partitions, segment=None, stats=None):
     """Run one task of stage on its input, task. Return its records if the stage ends the plan, or else
     the runs it spilled, each (partition, path, size), and their sample of keys."""
+    stats = {} if stats is None else stats
+    stats.update(shared=0, runs=0, spilled=0)
     records = fuse(stage)(stage_input(stage, task))
     if stage.shuffle is None:
         if getattr(stage, "write", False):
             path = prefix + "-part"
             with open(path, "x", encoding="utf-8", newline="") as f:
-                csv.writer(f, lineterminator="\n").writerows(records)
+                write = csv.writer(f, lineterminator="\n").writerow
+                count = 0
+                for count, row in enumerate(records, 1):
+                    write(row)
+                stats["records"] = count
             return [path]
-        return list(records)
+        result = list(records)
+        stats["records"] = len(result)
+        return result
     if stage.shuffle == "hash":
         if stage.combine:
             records = partials(records, budget // 4)
@@ -66,6 +76,13 @@ def run_task(stage, task, prefix, budget, partitions, segment=None):
         records = ((key(record), record) for record in records)
     buffer.extend(records)
     buffer.spill(segment)
+    stats["records"] = buffer.count
+    for _, path, size in buffer.runs:
+        if isinstance(path, tuple):
+            stats["shared"] += size
+        else:
+            stats["runs"] += 1
+            stats["spilled"] += size
     return buffer.runs, buffer.sample
 
 
@@ -87,6 +104,9 @@ def task_inputs(stage, results, tasks, partitions):
             for q in range(partitions)]
 
 
+Report = namedtuple("Report", "value stats")
+
+
 def work(plan, task, pack=False, shared=None):
     """A worker's handler: run task, (stage number, input, prefix, budget, partitions), of plan, a list of
     stages. A stage holds the job's functions, which pickle cannot send, so a worker has the plan from the
@@ -97,10 +117,15 @@ def work(plan, task, pack=False, shared=None):
     segment = None
     if shared and int(prefix.rsplit("a", 1)[1]) < 16:  # 16 attempts × 4 MiB, including retries
         segment = shared + os.path.basename(prefix)
-    records = run_task(plan[number], given, prefix, budget, partitions, segment)
+    stats = {}
+    records = run_task(plan[number], given, prefix, budget, partitions, segment, stats)
     kind = type(records[0]) if pack and plan[number].shuffle is None and records else None
     if kind in ROWS.values() and all(type(record) is kind for record in records):
-        return kind._fields, list(map(tuple, records))
+        records = kind._fields, list(map(tuple, records))
+    if shared:
+        stats["peak"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+        stats["cap"] = resource.getrlimit(resource.RLIMIT_AS)[0]
+        return Report(records, stats)
     return records
 
 

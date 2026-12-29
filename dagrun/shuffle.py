@@ -149,6 +149,7 @@ class ShuffleBuffer:
 
     def __init__(self, prefix, budget, partitions, stride=None):
         self.prefix, self.limit, self.partitions, self.stride = prefix, budget * 4 // 5, partitions, stride
+        self.count = 0
         self.pairs, self.held, self.runs, self.sample = [], 0, [], []  # runs: (partition, path, size)
 
     def extend(self, pairs):
@@ -156,6 +157,7 @@ class ShuffleBuffer:
         limit. A key or value is charged its own size, not that of the objects it holds."""
         pairs = iter(pairs)  # islice below must resume where the last batch stopped, not restart
         while batch := list(itertools.islice(pairs, BATCH)):
+            self.count += len(batch)
             cost = sum(map(getsizeof, map(KEY, batch))) + sum(map(getsizeof, map(VALUE, batch)))
             cost += HELD * len(batch)
             if self.held + cost > self.limit and self.pairs:
