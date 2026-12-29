@@ -48,12 +48,12 @@ class Pool:
             os.waitpid(pid, 0)
         self.workers = {}
 
-    def answers(self):
+    def answers(self, timeout=None):
         """Wait until some worker has sent bytes or died, and return the answers they complete, each (socket,
         task_id, ok, value): value is the result, or for a task that failed, its traceback. A worker that
         died gives (socket, None, False, how it died) once it is reaped and another forked in its place."""
         answers = []
-        for key, _ in self.selector.select():
+        for key, _ in self.selector.select(timeout):
             sock = key.fileobj
             try:
                 answers += [(sock, *answer) for answer in self.workers[sock][1].receive()]

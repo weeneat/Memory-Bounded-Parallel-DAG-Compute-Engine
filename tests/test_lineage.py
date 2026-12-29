@@ -87,3 +87,20 @@ class RunTest(unittest.TestCase):
         self.assertTrue(dead)
         maps = [r for r in run.log if not r[0]]
         self.assertEqual(sorted(r[1] for r in maps if r[3] not in dead), [0, 1, 2])
+
+    def test_backup_beats_a_sleeping_map(self):
+        def delay(row):
+            if row.value == "0":
+                try:
+                    os.mkdir(self.where + "/delayed")
+                except FileExistsError:
+                    pass
+                else:
+                    time.sleep(1)
+            return row.key, 1
+        run = self.start(self.rows.map(delay).group_by_key().reduce(operator.add))
+        self.assertEqual(sum(v for k, v in run.records()), 3000)
+        attempts = {r[2]: r[-1] for r in run.log if r[:2] == (0, 0)}
+        self.assertEqual(attempts[0], "cancelled")
+        self.assertEqual(list(attempts.values()).count("committed"), 1)
+        self.assertFalse(any(name.startswith("s0t0a0-") for name in os.listdir(self.where)))

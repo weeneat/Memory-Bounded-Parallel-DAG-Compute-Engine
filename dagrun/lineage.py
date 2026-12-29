@@ -1,6 +1,9 @@
 """Run a plan's tasks on forked workers, each stage's as soon as its parents' have all committed."""
 
 import itertools
+import os
+import signal
+import statistics
 from pathlib import Path
 import time
 
@@ -20,6 +23,7 @@ class Run:
         self.size, self.running, self.log = {}, {}, [] if log is None else log
         # running: socket -> (stage, task, attempt, start, pid)
         self.done = {stage: {} for stage in plan}  # each stage's committed tasks: task -> (socket, result, attempt)
+        self.durations = {stage: [] for stage in plan}
         self.retired, self.deaths = {}, 0
         self.parents = {}  # attempt -> committed input attempt ids
 
@@ -49,6 +53,8 @@ class Run:
     def finish(self, sock, outcome):
         stage, t, attempt, start, pid = self.running.pop(sock)
         self.log.append((self.plan.index(stage), t, attempt, pid, start, time.monotonic(), outcome))
+        if outcome == "committed":
+            self.durations[stage].append(self.log[-1][5] - start)
         return stage, t, attempt
 
     def discard(self, stage, t, attempt):
@@ -73,11 +79,25 @@ class Run:
         for attempt in self.retired.keys() - pinned:
             self.discard(*self.retired.pop(attempt), attempt)
 
+    def deadlines(self):
+        active = [(s, t) for s, t, *_ in self.running.values()]
+        for s, t, _, start, _ in self.running.values():
+            if self.durations[s] and active.count((s, t)) == 1 and all(map(self.complete, s.parents)):
+                yield start + 2 * statistics.median(self.durations[s]), s, t
+
+    def cancel(self, stage, task):
+        for sock, (s, t, _, _, pid) in list(self.running.items()):
+            if (s, t) == (stage, task):
+                os.kill(pid, signal.SIGKILL)
+                self.pool.replace(sock)  # controlled retirement keeps previous acknowledged outputs
+                self.discard(*self.finish(sock, "cancelled"))
+
     def records(self):
         """Run every task to a committed attempt and return the last stage's records in task order."""
         while not self.complete(self.plan[-1]):
             idle = [sock for sock in self.pool.workers if sock not in self.running]
-            for sock, (stage, t) in zip(idle, self.ready()):
+            backups = [(s, t) for deadline, s, t in self.deadlines() if deadline < time.monotonic()]
+            for sock, (stage, t) in zip(idle, itertools.chain(self.ready(), backups)):
                 number, attempt = self.plan.index(stage), next(self.attempts)
                 prefix = f"{self.where}/s{number}t{t}a{attempt}"
                 try:
@@ -88,9 +108,17 @@ class Run:
                 self.parents[attempt] = tuple(self.done[p][i][2] for p in stage.parents
                                               for i in range(self.size[p]))
                 self.running[sock] = stage, t, attempt, time.monotonic(), self.pool.workers[sock][0]
-            for sock, attempt, ok, value in (self.pool.answers() if self.running else ()):
+            timeout = None
+            if len(self.running) < len(self.pool.workers):
+                deadline = min((d for d, *_ in self.deadlines()), default=None)
+                if deadline is not None:
+                    timeout = max(0, deadline - time.monotonic())
+            replies = self.pool.answers(timeout) if self.running else ()
+            for sock, attempt, ok, value in sorted(replies, key=lambda r: r[1] is not None):
                 if attempt is None:
                     self.died(sock, value)
+                    continue
+                if sock not in self.running:  # a cancelled sibling in this same batch
                     continue
                 if not ok:
                     if sock in self.running:
@@ -98,6 +126,7 @@ class Run:
                     raise TaskFailed(value if attempt is None else f"attempt {attempt} failed:\n{value}")
                 stage, t, _ = self.finish(sock, "committed")
                 self.done[stage][t] = sock, value, attempt
+                self.cancel(stage, t)
             self.reclaim()
         last = self.done[self.plan[-1]]
         return [record for t in range(len(last)) for record in unpack(last[t][1])]

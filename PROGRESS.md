@@ -2225,6 +2225,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([63](perf/063-recovery.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/080-recovery.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+223. **W5-04 · Race slow attempts against an idle worker.** Wake epoll at twice the stage median so silence cannot postpone the backup. Controlled retirement preserves earlier commits.
+     Verified 108 tests and the sorted oracle in [064](perf/064-backup.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 
