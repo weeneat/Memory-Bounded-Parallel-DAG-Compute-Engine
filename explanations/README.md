@@ -242,4 +242,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 227 | `7519c6d` | Store a sorted partition in bounded mapped blocks | [083](083-shared-tail.md) |
 | 228 | `8430780` | Measure and explain W5-06 | PROGRESS entry 228 |
 | 229 | `d5a01e5` | Route pooled shuffle tails through shared memory | [084](084-pooled-shm.md) |
-| 230 | pending | Measure and explain W5-07 | PROGRESS entry 230 |
+| 230 | `4fc5f75` | Measure and explain W5-07 | PROGRESS entry 230 |
+| 231 | `1009e96` | Stream terminal CSV partitions and publish in order | [085](085-parts.md) |
+| 232 | pending | Measure and explain W5-08 | PROGRESS entry 232 |

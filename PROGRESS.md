@@ -2256,6 +2256,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 231. **W5-08 · Stream terminal CSV partitions and publish in order.** Keep output rows off the control sockets and replace the destination only after all part copies succeed.
      Verified 112 tests and the sorted oracle in [068](perf/068-parts.md).
      No new résumé performance claim from five short runs.
+232. **Measure and explain W5-08.** Repeated the paired oracle on `1009e96`
+     ([68](perf/068-parts.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/085-parts.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 
