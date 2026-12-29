@@ -2218,6 +2218,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([62](perf/062-dependencies.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/079-dependencies.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+221. **W5-03 · Replay missing shuffle partitions on worker death.** Invalidate outputs immediately but let live readers finish before unlinking, since their lazy opens could still fail.
+     Verified 107 tests and the sorted oracle in [063](perf/063-recovery.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 

@@ -72,3 +72,18 @@ class RunTest(unittest.TestCase):
         self.assertEqual(list(run.ready()), [])
         del run.done[sink][0]
         self.assertEqual(list(run.ready()), [(source, 1)])
+
+    def test_killed_reducer_replays_only_lost_inputs(self):
+        def once(pair):
+            if not os.path.exists(self.where + "/once"):
+                with open(self.where + "/once", "a"):
+                    pass
+                os.kill(os.getpid(), signal.SIGKILL)
+            return pair
+        sums = self.rows.map(lambda r: (r.key, 1)).group_by_key().reduce(operator.add)
+        run = self.start(sums.map(once))
+        self.assertEqual(sorted(run.records()), sorted(run_local(sums.node)))
+        dead = {r[3] for r in run.log if r[-1] == "killed"}
+        self.assertTrue(dead)
+        maps = [r for r in run.log if not r[0]]
+        self.assertEqual(sorted(r[1] for r in maps if r[3] not in dead), [0, 1, 2])
