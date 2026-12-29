@@ -126,3 +126,15 @@ class ExecuteTest(unittest.TestCase):
         job = self.rows.map(lambda r: (r.path, 1)).group_by_key().map(inspect)
         self.assertEqual(job.collect(workers=2), [True] * 13)
         self.assertFalse(any(n.startswith(f"dagrun-{os.getpid()}-") for n in os.listdir("/dev/shm")))
+
+    def test_write_streams_unpicklable_fields_as_csv_and_preserves_old_output_on_error(self):
+        class Field:
+            def __str__(self):
+                return "a,b"
+        out = self.where + "/out"
+        for n in (0, 2):
+            self.rows.map(lambda r: (Field(),)).write(out, workers=n)
+            with self.assertRaises(TaskFailed):
+                self.rows.map(lambda r: 1 / 0).write(out, workers=2)
+            with open(out, "rb") as f:
+                self.assertEqual(f.read(), b'"a,b"\n' * 9000)

@@ -1,15 +1,15 @@
 """The plan of a job: operators as nodes of a graph, checked for cycles and ordered parents first."""
 
 import collections
-import csv
 import functools
 import graphlib
 import itertools
-import operator
 import os
 import tempfile
 
 _ids = itertools.count(1)
+
+
 def SUM(a, b):
     """Opt into associative summation. Use operator.add for a strict left fold."""
     return a + b
@@ -107,13 +107,21 @@ class Dataset:
         with tempfile.TemporaryDirectory(prefix="dagrun-spill-", dir=spill_dir) as where:
             return run_stages(self.node, where, budget, max(workers, 1), max(workers, 1), workers, cap)
 
-    def write(self, path, workers=4, budget=64 << 20, cap=None):
+    def write(self, path, workers=4, budget=64 << 20, cap=None, log=None):
         """Run the plan as collect does, spilling beside path, and write this Dataset's records to path as
         CSV, one line per record: each record a sequence of fields, str() of each, quoted where a field
         holds a comma, quote or line break."""
-        records = self.collect(workers, budget, cap, os.path.dirname(os.path.abspath(path)))
-        with open(path, "w", encoding="utf-8", newline="") as f:
-            csv.writer(f, lineterminator="\n").writerows(records)
+        from dagrun.execute import run_stages
+        with tempfile.TemporaryDirectory(prefix="dagrun-spill-", dir=os.path.dirname(os.path.abspath(path))) as where:
+            n = max(workers, 1)
+            parts = run_stages(self.node, where, budget, n, n, workers, cap, log, write=True)
+            joined = os.path.join(where, "joined")
+            with open(joined, "xb") as out:
+                for part in parts:
+                    with open(part, "rb") as source:
+                        while os.sendfile(out.fileno(), source.fileno(), None, 1 << 30):
+                            pass
+            os.replace(joined, path)
 
 
 WIDE = {"group_by_key", "join", "sort_by"}  # operators that read their input shuffled: each starts a stage

@@ -2,6 +2,7 @@
 parent stage spilled and spilling its own."""
 
 import contextlib
+import csv
 import functools
 import os
 from dagrun.segments import owned
@@ -49,6 +50,11 @@ def run_task(stage, task, prefix, budget, partitions, segment=None):
     the runs it spilled, each (partition, path, size), and their sample of keys."""
     records = fuse(stage)(stage_input(stage, task))
     if stage.shuffle is None:
+        if getattr(stage, "write", False):
+            path = prefix + "-part"
+            with open(path, "x", encoding="utf-8", newline="") as f:
+                csv.writer(f, lineterminator="\n").writerows(records)
+            return [path]
         return list(records)
     if stage.shuffle == "hash":
         if stage.combine:
@@ -105,12 +111,13 @@ def unpack(records):
     return records
 
 
-def run_stages(sink, where, budget, tasks, partitions, workers=0, cap=None, log=None):
+def run_stages(sink, where, budget, tasks, partitions, workers=0, cap=None, log=None, write=False):
     """Run the plan ending at sink, spilling into the directory where, and return its records in task order.
     With workers, a stage's tasks run on that many forked workers, each limited to cap bytes of address space
     if given, as soon as its parents' have committed; each attempt is appended to the list log if given (see
     lineage.Run). Without, the stages run here, a task at a time."""
     plan, results = stages(sink), {}
+    plan[-1].write = write
     if workers:
         from dagrun.lineage import Run  # here, since that module imports this one
         with owned() as shared, contextlib.closing(

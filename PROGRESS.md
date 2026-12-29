@@ -2253,6 +2253,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([67](perf/067-pooled-shm.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/084-pooled-shm.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+231. **W5-08 · Stream terminal CSV partitions and publish in order.** Keep output rows off the control sockets and replace the destination only after all part copies succeed.
+     Verified 112 tests and the sorted oracle in [068](perf/068-parts.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 
