@@ -266,4 +266,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 251 | `e97fc5c` | Audit each worker limit and count every replay | [095](095-replay-audit.md) |
 | 252 | `4fa79b0` | Measure and explain W6-09 | PROGRESS entry 252 |
 | 253 | `8862b2d` | Document the runnable DAG and its resource boundaries | PROGRESS entry 253 |
-| 254 | this commit | Connect six invariants to their failure checks | PROGRESS entry 254 |
+| 254 | `6a87b9f` | Connect six invariants to their failure checks | PROGRESS entry 254 |
+| 255 | this commit | Verify the completed 2 GiB roadmap | PROGRESS entry 255 |

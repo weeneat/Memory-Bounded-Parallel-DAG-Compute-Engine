@@ -74,6 +74,10 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 
 - Recovered a three-stage DAG from two worker SIGKILLs per run with identical CSV hashes in three 64 MiB trials, replaying only lost maps ([069](perf/069-two-kills.md)).
 
+- Built selective lineage recovery, speculative execution and SVG attempt traces. On a seeded 2 GiB
+  log, four workers capped at 128 MiB matched the clean SHA-256 after two SIGKILLs by replaying three
+  maps. The reference DAG ran in 11.82 s on four CPUs versus 38.54 s on one ([079](perf/079-acceptance.md)).
+
 ## Milestones
 
 | Milestone | Status | Evidence |
@@ -84,7 +88,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Spill and external sort | Done | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). Counting the same log's rows by path, every count equals `uniq -c`'s: with the combiner in 4.68–5.41 s, 16 runs, 7,654 bytes spilled and workers at 15.4–16.4 MiB; without it in 26.56–28.80 s, 576 runs, 11,559,940 bytes and 64.4–67.4 MiB (commits 113–131, record 032). |
 | DAG and stages | Done | A hand-built cyclic graph is rejected with the cycle named (commit 138). The reference job's printed plan has three stages (commit 156). `collect` and `write` run each stage on forked workers after its parents finish, and the results match the single-process reference for map, filter, group, reduce, join and sort (commits 193, 196 and 199). A sort's ties after a shuffle come by map partition, as DESIGN.md's merge rule makes them, so those are compared per key. |
 | Lineage and speculation | Done | [069](perf/069-two-kills.md) verifies two SIGKILLs. The W5-04 sleep test verifies one winner and loser cleanup. |
-| Measure and present | Planned | — |
+| Measure and present | Done | [079](perf/079-acceptance.md) records the clean checkout, final 2 GiB run, exact IPC payloads, CPU scaling and seeded recovery. All four timelines parsed with one bar per attempt. |
 
 ## Commits
 
@@ -2343,6 +2347,12 @@ perf record. From entry 217 the benchmark and test slices also get numbered reco
      intended test, disabling invalidation, speculation, reverse demand or shared tails,
      replacing bisect_left with bisect_right, and changing all SUM consumers to any.
      Recorded these checks separately from previously measured résumé numbers.
+255. **Verify the completed 2 GiB roadmap.** 2026-12-29, i7-10750H, CPython 3.14.4, `6a87b9f`, 3263 MiB
+     available and 43827 MiB swap used. `python3 -m unittest discover -s tests -v` passed 121 tests.
+     `taskset -c 2-5 ./bench.sh` matched GNU sort and the aggregate pipeline. Reference DAG
+     38.54/19.91/11.82 s, two kills 14.89 s. CSV SHA-256 matched across all runs.
+     [079](perf/079-acceptance.md) separates the earlier clean-checkout run from the final numbers.
+     Updated the résumé with the measured CPU comparison and recovery outcome.
 
 ## Benchmarks
 
