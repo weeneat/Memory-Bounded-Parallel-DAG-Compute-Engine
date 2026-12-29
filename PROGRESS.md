@@ -2204,6 +2204,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
        - why `log` defaults to `None`;
        - `time.monotonic`;
        - the watchdog and the six seeded bugs.
+217. **W5-01 · Check the reference DAG against forked Counters.** Use independent byte parsing so a shared executor defect cannot validate itself.
+     Verified 105 tests and the sorted oracle in [061](perf/061-reference.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 

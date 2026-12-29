@@ -228,3 +228,4 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 213 | `267f2a4` | Explain scheduling across stages | PROGRESS entry 213 |
 | 214 | `fd34186` | Run pooled plans through Run and log each attempt | [077](077-stages-through-run.md) |
 | 215 | `47072dc` | Measure run_stages through Run | PROGRESS entry 215 |
+| 216 | `69eaea8` | Explain run_stages through Run | PROGRESS entry 216 |
