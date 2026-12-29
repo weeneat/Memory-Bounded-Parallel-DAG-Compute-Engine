@@ -1,0 +1,22 @@
+# W6-09 · Audit each worker limit and count every replay
+
+A set hides a third replay of a twice-lost task. Check the full list and require actual kill events for the targeted pids.
+
+From the root, `taskset -c 2-5 python3 -m bench.reference` on the i7-10750H,
+Linux, ext4, normal cache after the oracle pass. Seed 7, 350,000 rows,
+four forked workers, four tasks per stage, 16 MiB buffer each, no cap.
+Compare all 300 sorted counts (99,893 errors) with four CPython Counters
+using bytes.rsplit and adding partials in the parent. That specialized practical
+avoids Row construction and general shuffles. Both include pool lifetime.
+These five pairs measure the common end-to-end path, not an isolated speedup.
+
+## Before committing, based on 314354c
+
+`commit 314354c; cpython 3.14.4; 4 CPUs; MemAvailable 3480 MiB; swap used 43946 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 224.593/149.674, 240.447/122.041, 208.962/113.481, 211.72/135.127, 202.285/126.339.
+DAG median 211.72 [202.285–240.447], practical median 126.339 [113.481–149.674].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 222.2× that floor and 1.68× the practical (+85.381 ms).
+
+Sorting repeated and lost pairs adds O(A log A) coordinator work outside timed trials. The benchmark now times the practical count separately. Control timings overlap the preliminary aggregate on CPUs 2–5.

@@ -2325,6 +2325,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([77](perf/077-failure-checks.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/094-failure-checks.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+251. **W6-09 · Audit each worker limit and count every replay.** A set hides a third replay of a twice-lost task. Check the full list and require actual kill events for the targeted pids.
+     Verified 121 tests and the sorted oracle in [078](perf/078-replay-audit.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 
