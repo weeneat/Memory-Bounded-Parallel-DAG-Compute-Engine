@@ -236,4 +236,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 221 | `4545d9d` | Replay missing shuffle partitions on worker death | [080](080-recovery.md) |
 | 222 | `c482cae` | Measure and explain W5-03 | PROGRESS entry 222 |
 | 223 | `3ba65a8` | Race slow attempts against an idle worker | [081](081-backup.md) |
-| 224 | pending | Measure and explain W5-04 | PROGRESS entry 224 |
+| 224 | `af659c5` | Measure and explain W5-04 | PROGRESS entry 224 |
+| 225 | `20de6b8` | Fold associative sums before the hash shuffle | [082](082-partials.md) |
+| 226 | pending | Measure and explain W5-05 | PROGRESS entry 226 |

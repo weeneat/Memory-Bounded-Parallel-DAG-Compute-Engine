@@ -20,3 +20,12 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 104.8× that floor and 1.70× the practical (+41.278 ms).
 
 Expected linear dictionary probes (CONTAINS_OP, BINARY_SUBSCR or BINARY_OP) charge shallow object sizes against a quarter budget. Fewer pairs reach zlib and write. The focused test reduces 9,000 pairs to 13.
+
+## Verified revision `20de6b8` · W5-05
+
+`commit 20de6b8; cpython 3.14.4; 4 CPUs; MemAvailable 2507 MiB; swap used 42842 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 76.277/55.604, 99.759/58.394, 105.255/60.418, 73.42/41.129, 75.938/40.348.
+DAG median 76.277 [73.42–105.255], practical median 55.604 [40.348–60.418].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 80.0× that floor and 1.37× the practical (+20.673 ms).
