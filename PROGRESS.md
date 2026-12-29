@@ -89,7 +89,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 ## Commits
 
 Each entry gives the change, the decision with the alternatives it rejected, the verification and the
-perf record. Commits that leave `dagrun/` unchanged have no perf record.
+perf record. From entry 217 the benchmark and test slices also get numbered records.
 
 1. `9c2ce8d` **Define the design and learning workflow.** Probes on this host (CPython 3.14.4, 128 MiB
    `RLIMIT_AS`) found a 33 MiB worker baseline, a recoverable `MemoryError` at the cap, a SIGKILL under a
@@ -2337,6 +2337,12 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ElementTree found six SVG titles, one per attempt. Included separate collection and
      streaming limits because treating the cap as a total RSS guarantee would be misleading.
      The full suite is documented separately from the demo. No performance or résumé change.
+254. **Connect six invariants to their failure checks.** Documented the actual scheduler, shared-memory budget, range-index
+     and output semantics alongside the original targets. Reconciled entries 156 and 157
+     in the index with git log order. Six isolated mutations under work/ each failed the
+     intended test, disabling invalidation, speculation, reverse demand or shared tails,
+     replacing bisect_left with bisect_right, and changing all SUM consumers to any.
+     Recorded these checks separately from previously measured résumé numbers.
 
 ## Benchmarks
 

@@ -144,3 +144,38 @@ Measured on this host while writing the design (CPython 3.14.4, Linux 7.0, 128 M
 The first Python commit will split a file into newline-aligned byte ranges. A test will check that every line
 is read exactly once for 1 to 8 splits, including a line that crosses a boundary, a line longer than a split
 and a final line without a newline.
+
+## Implementation decisions after testing
+
+The opening trace describes the design target. The following rules specify what the current pooled
+Dataset path enforces. The dedicated byte sort and aggregate remain separate jobs on Pool.map.
+Use `python3 -m unittest discover -s tests -v` for the checks and `./bench.sh` for the full demo.
+
+| ID | What must hold | Where and how to catch a violation |
+| --- | --- | --- |
+| D1 | No stage reads an unfinished parent. A running attempt has a fixed snapshot. | Run.ready walks backwards from unsatisfied demand, then forwards in plan order. Run.parents records input attempts. The overlap, missing-input and killed-reducer tests distinguish waiting from unnecessary replay. |
+| D2 | Only a winning prefix is published. An interrupted writer cannot overwrite a winner. | Run.finish and cancel, exclusive opens and one atomic replace. The sleeping-map test creates a partial file, and the failed-write test preserves an earlier CSV. |
+| D3 | A reader can finish when its producer dies. | Run.died invalidates the slot immediately. Run.reclaim waits for every pinned child to finish before unlinking. Delaying deletion matters because a generator may open its file after dispatch. |
+| D4 | Shared tails have a fixed job budget, including retries. | Sixteen attempt IDs each allow 4 MiB across partitions. shared_run charges page-rounded offsets, tests an oversized tail and falls back to disk. Concurrent jobs contend for kernel tmpfs space. There is no cross-job allocator. |
+| D5 | A worker cannot lift its own address-space cap. | start_worker sets hard and soft limits. The scaling audit checks every success and the worker tests allocate beyond the cap. Keep space for inherited mappings, interpreter, temporary allocations and merge blocks in addition to the buffer. |
+| D6 | Equal keys remain together across ranges. | range_of and seek_range use inclusive lower bounds. The test corrupts a skipped prefix and checks every tie across several blocks. |
+
+### Differences from the illustrative trace
+
+- Socket EOF/reset is the death signal. One selector watches the control channels. There is no
+  periodic heartbeat or separate pidfd. During intentional speculative cancellation the coordinator
+  takes responsibility for earlier commits. Unplanned deaths invalidate intermediate outputs.
+  A received terminal result or closed CSV part is already in coordinator custody.
+- A successful reply carries measured counters. An interrupted attempt has timing and outcome only.
+  The median is based on committed attempts. Ordinary work takes priority for idle workers.
+  A single task without a completed peer cannot supply a speculation threshold.
+- A range producer samples deterministically at stride 256 and appends an index to disk runs.
+  Shared-memory tails use mapped windows. Full buffers still spill to disk. Very large keys, a single
+  oversized group and many simultaneous runs can exhaust memory or descriptors.
+- SUM is an explicit opt-in to regrouping, and all readers of the hash shuffle must agree.
+  Use integer counts for exact sums. Fixed splits and charges make replay repeatable on deterministic
+  data. Changing partition count can change floating-point rounding or tie order.
+- The 2 GiB scaling job uses twelve source tasks and four partitions to leave active work on
+  workers that own finished maps. The standalone byte sort and count use four input tasks.
+  Scaling includes process creation, execution and cleanup. CSV formatting, hashing and rendering
+  the collected 300 totals occur outside the timer.

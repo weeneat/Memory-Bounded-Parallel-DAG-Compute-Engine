@@ -168,8 +168,8 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 153 | `67f1483` | Cut a plan into stages | [057](057-stages.md) |
 | 154 | `4cff895` | Measure cutting into stages | PROGRESS entry 154 |
 | 155 | `c7cd790` | Explain cutting into stages | PROGRESS entry 155 |
-| 157 | `ac8c50f` | Mark milestone 4 in progress | PROGRESS entry 157 |
 | 156 | `1b020c9` | Print a plan's stages | [058](058-describe.md) |
+| 157 | `ac8c50f` | Mark milestone 4 in progress | PROGRESS entry 157 |
 | 158 | `cde4b94` | Measure printing a plan | PROGRESS entry 158 |
 | 159 | `4db50dd` | Explain printing a plan | PROGRESS entry 159 |
 | 160 | `1b83275` | Walk a narrow chain in linear time | [059](059-linear-walk.md) |
@@ -265,4 +265,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 250 | `314354c` | Measure and explain W6-08 | PROGRESS entry 250 |
 | 251 | `e97fc5c` | Audit each worker limit and count every replay | [095](095-replay-audit.md) |
 | 252 | `4fa79b0` | Measure and explain W6-09 | PROGRESS entry 252 |
-| 253 | this commit | Document the runnable DAG and its resource boundaries | PROGRESS entry 253 |
+| 253 | `8862b2d` | Document the runnable DAG and its resource boundaries | PROGRESS entry 253 |
+| 254 | this commit | Connect six invariants to their failure checks | PROGRESS entry 254 |
