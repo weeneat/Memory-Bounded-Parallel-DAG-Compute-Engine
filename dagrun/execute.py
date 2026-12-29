@@ -3,6 +3,8 @@ parent stage spilled and spilling its own."""
 
 import contextlib
 import functools
+import os
+from dagrun.segments import owned
 from sys import getsizeof
 
 from dagrun.dag import ROWS, fuse, stages
@@ -42,7 +44,7 @@ def partials(records, limit):
     yield from totals.items()
 
 
-def run_task(stage, task, prefix, budget, partitions):
+def run_task(stage, task, prefix, budget, partitions, segment=None):
     """Run one task of stage on its input, task. Return its records if the stage ends the plan, or else
     the runs it spilled, each (partition, path, size), and their sample of keys."""
     records = fuse(stage)(stage_input(stage, task))
@@ -57,7 +59,7 @@ def run_task(stage, task, prefix, budget, partitions):
         key, buffer = stage.shuffle.args["fn"], ShuffleBuffer(prefix, budget, 1, STRIDE)
         records = ((key(record), record) for record in records)
     buffer.extend(records)
-    buffer.spill()
+    buffer.spill(segment)
     return buffer.runs, buffer.sample
 
 
@@ -79,14 +81,17 @@ def task_inputs(stage, results, tasks, partitions):
             for q in range(partitions)]
 
 
-def work(plan, task, pack=False):
+def work(plan, task, pack=False, shared=None):
     """A worker's handler: run task, (stage number, input, prefix, budget, partitions), of plan, a list of
     stages. A stage holds the job's functions, which pickle cannot send, so a worker has the plan from the
     memory it forks with, and a task names its stage by number. With pack, a last stage's records that are
     all Rows of one class go back as its columns and plain tuples: pickle then calls no Python code per row,
     as it does for a Row (record 055)."""
     number, given, prefix, budget, partitions = task
-    records = run_task(plan[number], given, prefix, budget, partitions)
+    segment = None
+    if shared and int(prefix.rsplit("a", 1)[1]) < 16:  # 16 attempts × 4 MiB, including retries
+        segment = shared + os.path.basename(prefix)
+    records = run_task(plan[number], given, prefix, budget, partitions, segment)
     kind = type(records[0]) if pack and plan[number].shuffle is None and records else None
     if kind in ROWS.values() and all(type(record) is kind for record in records):
         return kind._fields, list(map(tuple, records))
@@ -108,7 +113,8 @@ def run_stages(sink, where, budget, tasks, partitions, workers=0, cap=None, log=
     plan, results = stages(sink), {}
     if workers:
         from dagrun.lineage import Run  # here, since that module imports this one
-        with contextlib.closing(Pool(functools.partial(work, plan, pack=True), workers, cap)) as pool:
+        with owned() as shared, contextlib.closing(
+                Pool(functools.partial(work, plan, pack=True, shared=shared), workers, cap)) as pool:
             return Run(plan, where, budget, tasks, partitions, pool, log).records()  # closed on failure too
     for number, stage in enumerate(plan):
         inputs = task_inputs(stage, results, tasks, partitions)

@@ -119,3 +119,10 @@ class ExecuteTest(unittest.TestCase):
         self.assertFalse(stages(joint.node)[0].combine)
         ours, local = self.run_both(joint)
         self.assertEqual(sorted(ours), sorted(local))
+
+    def test_pooled_tail_uses_shared_memory_then_cleans_up(self):
+        def inspect(pair):
+            return any(n.startswith(f"dagrun-{os.getppid()}-s0") for n in os.listdir("/dev/shm"))
+        job = self.rows.map(lambda r: (r.path, 1)).group_by_key().map(inspect)
+        self.assertEqual(job.collect(workers=2), [True] * 13)
+        self.assertFalse(any(n.startswith(f"dagrun-{os.getpid()}-") for n in os.listdir("/dev/shm")))

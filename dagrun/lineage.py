@@ -10,6 +10,7 @@ import time
 from dagrun.execute import task_inputs, unpack
 from dagrun.ipc import send
 from dagrun.scheduler import TaskFailed
+from dagrun.shm import SHM
 
 
 class Run:
@@ -59,6 +60,8 @@ class Run:
 
     def discard(self, stage, t, attempt):
         prefix = f"s{self.plan.index(stage)}t{t}a{attempt}-"
+        for path in Path(SHM).glob(f"dagrun-{os.getpid()}-{prefix}*"):
+            path.unlink()
         for path in Path(self.where).glob(prefix + "*"):
             path.unlink()
 

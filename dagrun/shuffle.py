@@ -7,6 +7,7 @@ at a time, so that heapq.merge can merge many runs under a worker's memory cap.
 
 import bisect
 import collections
+import errno
 import heapq
 import itertools
 import marshal
@@ -162,7 +163,7 @@ class ShuffleBuffer:
             self.pairs += batch
             self.held += cost
 
-    def spill(self):
+    def spill(self, segment=None, allowance=4 << 20):
         """Write the pairs held as sorted runs, one per partition that has any, and drop them."""
         parts = collections.defaultdict(list)
         for pair in self.pairs:
@@ -172,6 +173,17 @@ class ShuffleBuffer:
             pairs.sort(key=KEY)
             if self.stride:
                 self.sample += map(KEY, pairs[::self.stride])
+            if segment and allowance:
+                try:
+                    shared = shared_run(f"{segment}-{partition}", pairs, allowance)
+                except OSError as error:
+                    if error.errno != errno.ENOSPC:
+                        raise
+                    shared = None
+                if shared:
+                    self.runs.append((partition, *shared))
+                    allowance -= shared[1]
+                    continue
             guess = len(marshal.dumps(pairs[0], VERSION)) - PREFIX  # blocks cut as if all were this size
             path = f"{self.prefix}-{len(self.runs)}"
             self.runs.append((partition, path, write_run(path, pairs, lambda pair: guess)))

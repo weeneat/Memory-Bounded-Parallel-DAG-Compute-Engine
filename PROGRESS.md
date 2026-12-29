@@ -2246,6 +2246,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([66](perf/066-shared-tail.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/083-shared-tail.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+229. **W5-07 · Route pooled shuffle tails through shared memory.** Reserve up to 4 MiB for each of the first 16 attempts so retries cannot exceed 64 MiB per job. Overflow still spills.
+     Verified 111 tests and the sorted oracle in [067](perf/067-pooled-shm.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 
