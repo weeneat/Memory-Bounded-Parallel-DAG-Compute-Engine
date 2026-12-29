@@ -2207,6 +2207,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 217. **W5-01 · Check the reference DAG against forked Counters.** Use independent byte parsing so a shared executor defect cannot validate itself.
      Verified 105 tests and the sorted oracle in [061](perf/061-reference.md).
      No new résumé performance claim from five short runs.
+218. **Measure and explain W5-01.** Repeated the paired oracle on `5851cc9`
+     ([61](perf/061-reference.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/078-reference.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

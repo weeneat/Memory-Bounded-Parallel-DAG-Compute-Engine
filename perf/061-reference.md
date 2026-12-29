@@ -23,3 +23,12 @@ The inner loop uses FOR_ITER and CALL for each split, then Counter increments in
 For N input bytes and K paths the oracle scans O(N), retains O(K) per worker
 plus one block and sorts in O(K log K). pread feeds blocks and the pool pipes
 carry partial counts. The DAG additionally spills, merges and logs attempts.
+
+## Verified revision `5851cc9` · W5-01
+
+`commit 5851cc9; cpython 3.14.4; 4 CPUs; MemAvailable 2536 MiB; swap used 42843 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 136.576/54.059, 129.641/53.68, 129.964/55.402, 134.939/53.727, 135.948/53.731.
+DAG median 134.939 [129.641–136.576], practical median 53.731 [53.68–55.402].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 141.6× that floor and 2.51× the practical (+81.208 ms).
