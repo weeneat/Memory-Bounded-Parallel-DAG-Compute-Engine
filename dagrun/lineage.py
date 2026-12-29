@@ -24,6 +24,7 @@ class Run:
         self.size, self.running, self.log = {}, {}, [] if log is None else log
         # running: socket -> (stage, task, attempt, start, pid)
         self.done = {stage: {} for stage in plan}  # each stage's committed tasks: task -> (socket, result, attempt)
+        self.no_backup = set()
         self.durations = {stage: [] for stage in plan}
         self.retired, self.deaths = {}, 0
         self.parents = {}  # attempt -> committed input attempt ids
@@ -85,18 +86,31 @@ class Run:
     def deadlines(self):
         active = [(s, t) for s, t, *_ in self.running.values()]
         for s, t, _, start, _ in self.running.values():
+            if (s, t) in self.no_backup:
+                continue
             if self.durations[s] and active.count((s, t)) == 1 and all(map(self.complete, s.parents)):
                 yield start + 2 * statistics.median(self.durations[s]), s, t
 
     def cancel(self, stage, task):
         for sock, (s, t, _, _, pid) in list(self.running.items()):
             if (s, t) == (stage, task):
-                os.kill(pid, signal.SIGKILL)
-                self.pool.replace(sock)  # controlled retirement keeps previous acknowledged outputs
+                if sock in self.pool.workers:
+                    os.kill(pid, signal.SIGKILL)
+                    self.pool.replace(sock)  # controlled retirement keeps previous acknowledged outputs
                 self.discard(*self.finish(sock, "cancelled"))
 
     def records(self):
         """Run every task to a committed attempt and return the last stage's records in task order."""
+        if not self.pool.workers:
+            raise ValueError("need a positive worker count for pooled execution")
+        try:
+            return self.schedule()
+        finally:
+            for stage, task, *_ in list(self.running.values()):
+                self.cancel(stage, task)
+            self.reclaim()
+
+    def schedule(self):
         while not self.complete(self.plan[-1]):
             idle = [sock for sock in self.pool.workers if sock not in self.running]
             backups = [(s, t) for deadline, s, t in self.deadlines() if deadline < time.monotonic()]
@@ -124,9 +138,12 @@ class Run:
                 if sock not in self.running:  # a cancelled sibling in this same batch
                     continue
                 if not ok:
-                    if sock in self.running:
-                        self.finish(sock, "failed")
-                    raise TaskFailed(value if attempt is None else f"attempt {attempt} failed:\n{value}")
+                    stage, t, _ = self.finish(sock, "failed")
+                    self.discard(stage, t, attempt)
+                    if any(peer[:2] == (stage, t) for peer in self.running.values()):
+                        self.no_backup.add((stage, t))
+                        continue
+                    raise TaskFailed(f"attempt {attempt} failed:\n{value}")
                 value, stats = value if isinstance(value, Report) else (value, {})
                 stage, t, _ = self.finish(sock, "committed", stats)
                 self.done[stage][t] = sock, value, attempt

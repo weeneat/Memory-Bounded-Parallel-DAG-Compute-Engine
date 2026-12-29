@@ -104,3 +104,24 @@ class RunTest(unittest.TestCase):
         self.assertEqual(attempts[0], "cancelled")
         self.assertEqual(list(attempts.values()).count("committed"), 1)
         self.assertFalse(any(name.startswith("s0t0a0-") for name in os.listdir(self.where)))
+
+    def test_failed_backup_leaves_the_original_running_once(self):
+        def delay(row):
+            if row.value == "0":
+                os.mkdir(self.where + "/original")
+                time.sleep(0.15)
+            return row.key
+        run = self.start(self.rows.map(delay))
+        self.assertEqual(len(run.records()), 3000)
+        self.assertEqual([r[-1] for r in run.log if r[:2] == (0, 0)], ["failed", "committed"])
+
+    def test_failure_cancels_and_logs_unfinished_peers(self):
+        def fail(row):
+            if row.value == "0":
+                raise ValueError("bad input")
+            time.sleep(0.001)
+        run = self.start(self.rows.map(fail))
+        with self.assertRaisesRegex(TaskFailed, "bad input"):
+            run.records()
+        self.assertFalse(run.running)
+        self.assertEqual(sorted(r[-1] for r in run.log), ["cancelled", "failed"])
