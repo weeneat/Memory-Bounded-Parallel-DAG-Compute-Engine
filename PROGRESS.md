@@ -2242,6 +2242,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 227. **W5-06 · Store a sorted partition in bounded mapped blocks.** Fall back as a unit when the tail exceeds its allowance to preserve run ordering.
      Verified 110 tests and the sorted oracle in [066](perf/066-shared-tail.md).
      No new résumé performance claim from five short runs.
+228. **Measure and explain W5-06.** Repeated the paired oracle on `7519c6d`
+     ([66](perf/066-shared-tail.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/083-shared-tail.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

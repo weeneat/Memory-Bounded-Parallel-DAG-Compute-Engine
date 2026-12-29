@@ -238,4 +238,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 223 | `3ba65a8` | Race slow attempts against an idle worker | [081](081-backup.md) |
 | 224 | `af659c5` | Measure and explain W5-04 | PROGRESS entry 224 |
 | 225 | `20de6b8` | Fold associative sums before the hash shuffle | [082](082-partials.md) |
-| 226 | pending | Measure and explain W5-05 | PROGRESS entry 226 |
+| 226 | `3aba74c` | Measure and explain W5-05 | PROGRESS entry 226 |
+| 227 | `7519c6d` | Store a sorted partition in bounded mapped blocks | [083](083-shared-tail.md) |
+| 228 | pending | Measure and explain W5-06 | PROGRESS entry 228 |
