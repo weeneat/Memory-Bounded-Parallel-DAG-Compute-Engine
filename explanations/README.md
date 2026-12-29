@@ -262,4 +262,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 247 | `9a719b5` | Keep a healthy sibling after a failed speculative attempt | [093](093-peer-failure.md) |
 | 248 | `972e17b` | Measure and explain W6-07 | PROGRESS entry 248 |
 | 249 | `e103c31` | Test crash limits and verify only winning files survive | [094](094-failure-checks.md) |
-| 250 | pending | Measure and explain W6-08 | PROGRESS entry 250 |
+| 250 | `314354c` | Measure and explain W6-08 | PROGRESS entry 250 |
+| 251 | `e97fc5c` | Audit each worker limit and count every replay | [095](095-replay-audit.md) |
+| 252 | pending | Measure and explain W6-09 | PROGRESS entry 252 |
