@@ -80,6 +80,7 @@ and [captured results](perf/079-acceptance.md) for the inputs, baselines and lim
 | Path | Contents |
 | --- | --- |
 | [DESIGN.md](DESIGN.md) | What the finished engine does, the milestones and their checks, design decisions, benchmark targets, schedule |
+| [RETROSPECTIVE.md](RETROSPECTIVE.md) | Design tradeoffs, failure modes, next steps and commit history |
 | [PROGRESS.md](PROGRESS.md) | Résumé bullets, milestone status, commit log, benchmark results |
 | [AGENTS.md](AGENTS.md) | Working agreement: commit size, verification, perf records, the `explain` and `perf` requests |
 | `perf/` | One performance record per engine commit: measured, ideal and practical times |

@@ -2358,6 +2358,10 @@ perf record. From entry 217 the benchmark and test slices also get numbered reco
      Kept the two IPC sizes separate because the smaller transfer ranges overlap.
      Checked CSV sort order and distinct keys, worker caps, hashes and SVG title counts.
      The résumé already reflects this evidence.
+257. **Trace the path from word count to stage scheduling.** Grouped commits 1–216 by the problems that drove each design
+     decision. Used historical records for their original contexts instead of attributing
+     earlier probe results to the final implementation. Checked the links and milestone
+     boundaries against the ledger. No new measurement or résumé change.
 
 ## Benchmarks
 
