@@ -258,4 +258,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 243 | `4ee01bb` | Run all acceptance workloads with one command | [091](091-suite.md) |
 | 244 | `9c573f4` | Measure and explain W6-05 | PROGRESS entry 244 |
 | 245 | `5712f52` | Seek directly to relevant range-shuffle blocks | [092](092-range-seek.md) |
-| 246 | pending | Measure and explain W6-06 | PROGRESS entry 246 |
+| 246 | `4eb827f` | Measure and explain W6-06 | PROGRESS entry 246 |
+| 247 | `9a719b5` | Keep a healthy sibling after a failed speculative attempt | [093](093-peer-failure.md) |
+| 248 | pending | Measure and explain W6-07 | PROGRESS entry 248 |

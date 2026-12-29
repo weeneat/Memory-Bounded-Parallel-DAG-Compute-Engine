@@ -2314,6 +2314,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 247. **W6-07 · Keep a healthy sibling after a failed speculative attempt.** The new failure tests first reproduced a premature FileExistsError and an unlogged peer. Suppress another backup after failure and cancel all peers on terminal exit.
      Verified 118 tests and the sorted oracle in [076](perf/076-peer-failure.md).
      No new résumé performance claim from five short runs.
+248. **Measure and explain W6-07.** Repeated the paired oracle on `9a719b5`
+     ([76](perf/076-peer-failure.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/093-peer-failure.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

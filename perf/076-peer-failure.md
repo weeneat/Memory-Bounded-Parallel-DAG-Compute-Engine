@@ -20,3 +20,12 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 131.4× that floor and 1.73× the practical (+52.983 ms).
 
 Membership checks are expected constant time. The error path scans active sockets, kills and reaps peers and unlinks files. Clean timing overlaps fixture generation in the clean checkout.
+
+## Verified revision `9a719b5` · W6-07
+
+`commit 9a719b5; cpython 3.14.4; 4 CPUs; MemAvailable 3609 MiB; swap used 43975 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 125.192/68.344, 123.011/68.874, 134.353/81.537, 130.851/91.234, 148.337/85.715.
+DAG median 130.851 [123.011–148.337], practical median 81.537 [68.344–91.234].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 137.3× that floor and 1.60× the practical (+49.314 ms).
