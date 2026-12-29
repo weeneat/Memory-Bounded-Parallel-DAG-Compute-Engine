@@ -66,6 +66,15 @@ free disk and enough tmpfs for the transfer comparison. Run one suite at a time 
 The driver prints a new `work/accept-…` directory. A successful run produces `summary.json`,
 raw timings and one CSV, JSON attempt log and SVG for each scaling and recovery trial.
 
+## Verified results
+
+All six milestones passed. On the seeded 2 GiB log with four 128 MiB workers,
+the byte sort matched GNU sort in 34.43 s versus 30.38 s for GNU. The three-stage
+error count took 11.82 s on four CPUs versus 38.54 s on one. With two worker
+SIGKILLs it took 14.89 s and produced the same SHA-256 after replaying three
+maps. These are single runs on an i7-10750H. See the [performance summary](docs/PERFORMANCE.md)
+and [captured results](perf/079-acceptance.md) for the inputs, baselines and limits.
+
 ## Documents
 
 | Path | Contents |
@@ -91,7 +100,7 @@ work/     generated datasets, spill runs and benchmark output (ignored by git)
 python3 -m unittest discover -s tests -v
 ```
 
-The engine needs Linux, since it relies on `/dev/shm`, `os.pidfd_open` and `os.sched_setaffinity`.
+The engine needs Linux, since it relies on `/dev/shm`, fork and `os.sched_setaffinity`.
 
 ## Benchmarks
 

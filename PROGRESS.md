@@ -2353,6 +2353,11 @@ perf record. From entry 217 the benchmark and test slices also get numbered reco
      38.54/19.91/11.82 s, two kills 14.89 s. CSV SHA-256 matched across all runs.
      [079](perf/079-acceptance.md) separates the earlier clean-checkout run from the final numbers.
      Updated the résumé with the measured CPU comparison and recovery outcome.
+256. **Publish the measured results and recovery trace.** Linked the README to the final comparison and explained the extra
+     attempts, disk spill and memory accounting from the JSON logs in [079](perf/079-acceptance.md).
+     Kept the two IPC sizes separate because the smaller transfer ranges overlap.
+     Checked CSV sort order and distinct keys, worker caps, hashes and SVG title counts.
+     The résumé already reflects this evidence.
 
 ## Benchmarks
 
