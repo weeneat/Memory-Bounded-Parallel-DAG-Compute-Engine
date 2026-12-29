@@ -2307,6 +2307,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 245. **W6-06 · Seek directly to relevant range-shuffle blocks.** Follow ledger entry 185 before full acceptance. Last keys keep ties crossing block boundaries visible.
      Verified 116 tests and the sorted oracle in [075](perf/075-range-seek.md).
      No new résumé performance claim from five short runs.
+246. **Measure and explain W6-06.** Repeated the paired oracle on `5712f52`
+     ([75](perf/075-range-seek.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/092-range-seek.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

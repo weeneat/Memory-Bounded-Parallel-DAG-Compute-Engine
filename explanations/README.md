@@ -256,4 +256,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 241 | `b7acfa2` | Verify exact transfer sizes and portable sort digests | [090](090-payload.md) |
 | 242 | `04b1b83` | Measure and explain W6-04 | PROGRESS entry 242 |
 | 243 | `4ee01bb` | Run all acceptance workloads with one command | [091](091-suite.md) |
-| 244 | pending | Measure and explain W6-05 | PROGRESS entry 244 |
+| 244 | `9c573f4` | Measure and explain W6-05 | PROGRESS entry 244 |
+| 245 | `5712f52` | Seek directly to relevant range-shuffle blocks | [092](092-range-seek.md) |
+| 246 | pending | Measure and explain W6-06 | PROGRESS entry 246 |
