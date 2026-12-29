@@ -250,4 +250,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 235 | `f751523` | Report attempt output and worker memory counters | [087](087-metrics.md) |
 | 236 | `df7baff` | Measure and explain W6-01 | PROGRESS entry 236 |
 | 237 | `270135e` | Render every attempt on a shared SVG clock | [088](088-timeline.md) |
-| 238 | pending | Measure and explain W6-02 | PROGRESS entry 238 |
+| 238 | `9be80d4` | Measure and explain W6-02 | PROGRESS entry 238 |
+| 239 | `cf99e27` | Verify scaling and fault logs against sorted CSV | [089](089-scaling.md) |
+| 240 | pending | Measure and explain W6-03 | PROGRESS entry 240 |
