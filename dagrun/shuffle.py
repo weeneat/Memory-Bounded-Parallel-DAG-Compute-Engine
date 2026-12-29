@@ -11,11 +11,12 @@ import heapq
 import itertools
 import marshal
 import operator
+import os
 import struct
 import zlib
 from sys import getsizeof
 
-from dagrun.shm import PREFIX, VERSION, cuts
+from dagrun.shm import BLOCK, PREFIX, SHM, VERSION, BlockWriter, cuts, read_block
 
 LENGTH = struct.Struct("<I")  # the compressed size of the block that follows
 END = LENGTH.pack(0)  # no block compresses to nothing, so a zero length can mark the run's end
@@ -41,8 +42,36 @@ def write_run(path, records, size=len):
         return f.tell()
 
 
+def shared_run(name, pairs, allowance):
+    """Try a tail in page-aligned blocks. Return None if disk should take the whole run."""
+    writer = BlockWriter(name)
+    keep = False
+    try:
+        start = 0
+        while start < len(pairs):
+            end = min(start + 1024, len(pairs))
+            while len(data := marshal.dumps(pairs[start:end], VERSION)) > BLOCK:
+                if end == start + 1:
+                    return None
+                end = (start + end) // 2
+            if writer.offset + len(data) > allowance:
+                return None
+            writer.put(data, len(data))
+            start = end
+        keep = True
+        return tuple(writer.blocks), writer.offset
+    finally:
+        writer.close()
+        if not keep:
+            os.unlink(os.path.join(SHM, name))
+
+
 def read_run(path):
     """Yield the records of the run at path in order, decompressing one block at a time."""
+    if isinstance(path, tuple):
+        for block in path:
+            yield from read_block(block)
+        return
     with open(path, "rb") as f:
         while (header := f.read(LENGTH.size)) != END:
             if len(header) < LENGTH.size:

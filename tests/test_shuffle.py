@@ -242,3 +242,19 @@ class ReadRunsTest(unittest.TestCase):
         self.assertTrue(all(ranges), ranges)  # four non-empty ranges
         below, above = range_of(paths, None, 0), range_of(paths, 0, None)  # 0 is a bound, not an open end
         self.assertEqual(list(below) + list(above), expected)
+
+
+class SharedRunTest(unittest.TestCase):
+    def test_tail_budget_is_page_rounded_and_no_partial_segment_survives(self):
+        from dagrun.segments import owned
+        from dagrun.shm import BLOCK, SHM
+        from dagrun.shuffle import read_run, shared_run
+        pairs = [(i, b"x" * 100) for i in range(2000)]
+        with owned() as prefix:
+            name = prefix + "tail"
+            self.assertIsNone(shared_run(name, pairs, BLOCK))
+            self.assertFalse(os.path.exists(os.path.join(SHM, name)))
+            blocks, used = shared_run(name, pairs, 8 * BLOCK)
+            self.assertGreater(used, BLOCK)
+            self.assertTrue(all(length <= BLOCK for _, _, length in blocks))
+            self.assertEqual(list(read_run(blocks)), pairs)
