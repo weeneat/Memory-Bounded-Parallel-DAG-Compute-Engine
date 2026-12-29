@@ -2293,6 +2293,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 241. **W6-04 · Verify exact transfer sizes and portable sort digests.** Trim the last IPC row to count payload bytes exactly. Stream SHA-256 on Python 3.10 and allow one acceptance iteration.
      Verified 115 tests and the sorted oracle in [073](perf/073-payload.md).
      No new résumé performance claim from five short runs.
+242. **Measure and explain W6-04.** Repeated the paired oracle on `b7acfa2`
+     ([73](perf/073-payload.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/090-payload.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

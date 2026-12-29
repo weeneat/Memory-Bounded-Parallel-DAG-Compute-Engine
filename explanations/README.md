@@ -252,4 +252,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 237 | `270135e` | Render every attempt on a shared SVG clock | [088](088-timeline.md) |
 | 238 | `9be80d4` | Measure and explain W6-02 | PROGRESS entry 238 |
 | 239 | `cf99e27` | Verify scaling and fault logs against sorted CSV | [089](089-scaling.md) |
-| 240 | pending | Measure and explain W6-03 | PROGRESS entry 240 |
+| 240 | `95d1969` | Measure and explain W6-03 | PROGRESS entry 240 |
+| 241 | `b7acfa2` | Verify exact transfer sizes and portable sort digests | [090](090-payload.md) |
+| 242 | pending | Measure and explain W6-04 | PROGRESS entry 242 |
