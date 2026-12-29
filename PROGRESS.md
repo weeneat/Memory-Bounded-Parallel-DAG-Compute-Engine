@@ -2321,6 +2321,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 249. **W6-08 · Test crash limits and verify only winning files survive.** Use observed winner IDs so legitimate speculation cannot break the test. Leave a partial file in the sleeping attempt to expose missed deletion.
      Verified 120 tests and the sorted oracle in [077](perf/077-failure-checks.md).
      No new résumé performance claim from five short runs.
+250. **Measure and explain W6-08.** Repeated the paired oracle on `e103c31`
+     ([77](perf/077-failure-checks.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/094-failure-checks.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

@@ -20,3 +20,20 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 255.6× that floor and 1.87× the practical (+113.238 ms).
 
 The clean control overlaps the preliminary acceptance suite on the same CPUs. These values measure contention. The tests allocate O(attempts) sets and exercise nine waitpid/replacement cycles.
+
+## Verified revision `e103c31` · W6-08
+
+`commit e103c31; cpython 3.14.4; 4 CPUs; MemAvailable 3348 MiB; swap used 43954 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 260.917/149.315, 272.295/169.134, 233.098/151.66, 255.955/141.399, 258.347/151.098.
+DAG median 258.347 [233.098–272.295], practical median 151.098 [141.399–169.134].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 271.1× that floor and 1.71× the practical (+107.249 ms).
+
+`taskset -c 8,9 python3 -m unittest discover -s tests -p test_lineage.py -k death_limit -k negative_worker -k backup_beats`
+three times on e103c31. 85, 80, 71 ms excluding interpreter startup.
+The ideal estimate for nine serial replacements alone is 9 × 320 µs
+(000, 16 MiB fork/exit/reap) = 2.88 ms. The 80 ms suite takes 27.8×
+that partial floor. Best identical CPython suite 71 ms gives a 1.13×
+repeatability gap, with no claim of an independent lower bound.
+The preliminary full sort was running on CPUs 2–5 during this check.

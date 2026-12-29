@@ -260,4 +260,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 245 | `5712f52` | Seek directly to relevant range-shuffle blocks | [092](092-range-seek.md) |
 | 246 | `4eb827f` | Measure and explain W6-06 | PROGRESS entry 246 |
 | 247 | `9a719b5` | Keep a healthy sibling after a failed speculative attempt | [093](093-peer-failure.md) |
-| 248 | pending | Measure and explain W6-07 | PROGRESS entry 248 |
+| 248 | `972e17b` | Measure and explain W6-07 | PROGRESS entry 248 |
+| 249 | `e103c31` | Test crash limits and verify only winning files survive | [094](094-failure-checks.md) |
+| 250 | pending | Measure and explain W6-08 | PROGRESS entry 250 |
