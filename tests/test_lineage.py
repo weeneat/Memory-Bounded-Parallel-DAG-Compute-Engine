@@ -60,3 +60,15 @@ class RunTest(unittest.TestCase):
         run = self.start(self.rows.map(lambda r: 1 // (int(r.value) - 2000)))
         with self.assertRaisesRegex(TaskFailed, r"(?s)^attempt \d+ failed:.*ZeroDivisionError"):
             run.records()
+        self.assertIn("failed", [row[-1] for row in run.log])
+
+    def test_missing_inputs_are_only_needed_for_unfinished_children(self):
+        job = self.rows.map(lambda r: (r.key, 1)).group_by_key().reduce(operator.add)
+        run = self.start(job)
+        run.records()
+        source, sink = run.plan
+        self.assertEqual(run.parents[3], (0, 1, 2))
+        del run.done[source][1]
+        self.assertEqual(list(run.ready()), [])
+        del run.done[sink][0]
+        self.assertEqual(list(run.ready()), [(source, 1)])

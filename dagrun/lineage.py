@@ -17,8 +17,9 @@ class Run:
         self.plan, self.where, self.budget, self.pool = plan, where, budget, pool
         self.tasks, self.partitions, self.attempts = tasks, partitions, itertools.count()
         self.size, self.running, self.log = {}, {}, [] if log is None else log
-        # running: socket -> (stage, task, attempt, start)
-        self.done = {stage: {} for stage in plan}  # each stage's committed tasks: task -> (socket, result)
+        # running: socket -> (stage, task, attempt, start, pid)
+        self.done = {stage: {} for stage in plan}  # each stage's committed tasks: task -> (socket, result, attempt)
+        self.parents = {}  # attempt -> committed input attempt ids
 
     def complete(self, stage):
         return len(self.done[stage]) == self.size.get(stage, -1)
@@ -30,11 +31,23 @@ class Run:
     def ready(self):
         """Yield each task neither committed nor running whose stage's parents have all committed."""
         busy = {(stage, t) for stage, t, *_ in self.running.values()}
-        for stage in filter(lambda stage: all(map(self.complete, stage.parents)), self.plan):
+        needed = {self.plan[-1]}
+        for stage in reversed(self.plan):
+            if stage in needed and (stage not in self.size or any(
+                    t not in self.done[stage] and (stage, t) not in busy for t in range(self.size[stage]))):
+                needed.update(stage.parents)
+        for stage in self.plan:
+            if stage not in needed or not all(map(self.complete, stage.parents)):
+                continue
             if stage not in self.size:
                 self.size[stage] = len(self.inputs(stage))
             yield from ((stage, t) for t in range(self.size[stage])
                         if t not in self.done[stage] and (stage, t) not in busy)
+
+    def finish(self, sock, outcome):
+        stage, t, attempt, start, pid = self.running.pop(sock)
+        self.log.append((self.plan.index(stage), t, attempt, pid, start, time.monotonic(), outcome))
+        return stage, t, attempt
 
     def records(self):
         """Run every task to a committed attempt and return the last stage's records in task order."""
@@ -44,13 +57,15 @@ class Run:
                 number, attempt = self.plan.index(stage), next(self.attempts)
                 prefix = f"{self.where}/s{number}t{t}a{attempt}"
                 send(sock, (attempt, (number, self.inputs(stage)[t], prefix, self.budget, self.partitions)))
-                self.running[sock] = stage, t, attempt, time.monotonic()
+                self.parents[attempt] = tuple(self.done[p][i][2] for p in stage.parents
+                                              for i in range(self.size[p]))
+                self.running[sock] = stage, t, attempt, time.monotonic(), self.pool.workers[sock][0]
             for sock, attempt, ok, value in (self.pool.answers() if self.running else ()):
                 if not ok:
+                    if sock in self.running:
+                        self.finish(sock, "failed")
                     raise TaskFailed(value if attempt is None else f"attempt {attempt} failed:\n{value}")
-                stage, t, _, start = self.running.pop(sock)
-                self.done[stage][t] = sock, value
-                pid, end = self.pool.workers[sock][0], time.monotonic()
-                self.log.append((self.plan.index(stage), t, attempt, pid, start, end, "committed"))
+                stage, t, _ = self.finish(sock, "committed")
+                self.done[stage][t] = sock, value, attempt
         last = self.done[self.plan[-1]]
         return [record for t in range(len(last)) for record in unpack(last[t][1])]

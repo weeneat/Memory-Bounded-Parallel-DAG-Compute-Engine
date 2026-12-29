@@ -2211,6 +2211,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([61](perf/061-reference.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/078-reference.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+219. **W5-02 · Track committed inputs and schedule only demanded partitions.** Walk back from unfinished consumers to avoid rebuilding ancestors whose results are no longer needed.
+     Verified 106 tests and the sorted oracle in [062](perf/062-dependencies.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 
