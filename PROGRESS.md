@@ -2318,6 +2318,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([76](perf/076-peer-failure.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/093-peer-failure.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+249. **W6-08 · Test crash limits and verify only winning files survive.** Use observed winner IDs so legitimate speculation cannot break the test. Leave a partial file in the sleeping attempt to expose missed deletion.
+     Verified 120 tests and the sorted oracle in [077](perf/077-failure-checks.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 

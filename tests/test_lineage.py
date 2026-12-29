@@ -42,9 +42,13 @@ class RunTest(unittest.TestCase):
     def test_a_run_gives_run_local_s_records_and_spills_each_attempt_under_its_own_prefix(self):
         sums = self.rows.map(lambda r: (r.key, int(r.value))).group_by_key().reduce(operator.add)
         job = sums.sort_by(lambda kv: kv[1])  # sums differ, so run_local's order is the only right one
-        self.assertEqual(self.start(job).records(), run_local(job.node))
+        run = self.start(job)
+        self.assertEqual(run.records(), run_local(job.node))
         spilled = {name.split("-")[0] for name in os.listdir(self.where) if name.startswith("s")}
-        self.assertEqual(spilled, {f"s0t{t}a{t}" for t in range(3)} | {f"s1t{q}a{q + 3}" for q in range(4)})
+        winners = {f"s{s}t{t}a{a}" for s, t, a, *_, outcome in run.log
+                   if s < 2 and outcome == "committed"}
+        self.assertEqual(len(winners), 7)
+        self.assertEqual(spilled, winners)
 
     def test_a_stage_starts_once_its_parents_have_committed_while_other_stages_run(self):
         few = self.rows.filter(lambda r: int(r.value) < 26)
@@ -67,7 +71,9 @@ class RunTest(unittest.TestCase):
         run = self.start(job)
         run.records()
         source, sink = run.plan
-        self.assertEqual(run.parents[3], (0, 1, 2))
+        inputs = tuple(run.done[source][i][2] for i in range(3))
+        for _, _, attempt in run.done[sink].values():
+            self.assertEqual(run.parents[attempt], inputs)
         del run.done[source][1]
         self.assertEqual(list(run.ready()), [])
         del run.done[sink][0]
@@ -85,7 +91,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(sorted(run.records()), sorted(run_local(sums.node)))
         dead = {r[3] for r in run.log if r[-1] == "killed"}
         self.assertTrue(dead)
-        maps = [r for r in run.log if not r[0]]
+        maps = [r for r in run.log if not r[0] and r[-1] == "committed"]
         self.assertEqual(sorted(r[1] for r in maps if r[3] not in dead), [0, 1, 2])
 
     def test_backup_beats_a_sleeping_map(self):
@@ -96,6 +102,8 @@ class RunTest(unittest.TestCase):
                 except FileExistsError:
                     pass
                 else:
+                    with open(self.where + "/s0t0a0-partial", "x"):
+                        pass
                     time.sleep(1)
             return row.key, 1
         run = self.start(self.rows.map(delay).group_by_key().reduce(operator.add))
@@ -125,3 +133,14 @@ class RunTest(unittest.TestCase):
             run.records()
         self.assertFalse(run.running)
         self.assertEqual(sorted(r[-1] for r in run.log), ["cancelled", "failed"])
+
+    def test_negative_worker_count_cannot_spin_on_empty_pool(self):
+        with self.assertRaisesRegex(ValueError, "worker count"):
+            self.rows.collect(workers=-1)
+
+    def test_death_limit_stops_a_task_that_always_crashes(self):
+        run = self.start(self.rows.map(lambda r: os._exit(3)))
+        with self.assertRaisesRegex(TaskFailed, "exited with status 3"):
+            run.records()
+        self.assertEqual(run.deaths, 9)
+        self.assertFalse(run.running)
