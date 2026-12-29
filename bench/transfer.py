@@ -108,15 +108,32 @@ def by_descriptor(prefix):
     return produce, consume
 
 
+def payload(path, size):
+    """Whole rows up to the payload target, then a final fragment for the exact byte count."""
+    with open(path, "rb") as source:
+        rows = source.read(size + size // 10 + 1024).split(b"\n")
+    extra = sum(map(len, rows)) - size
+    if extra < 0:
+        raise ValueError("not enough payload")
+    while rows and len(rows[-1]) <= extra:
+        extra -= len(rows.pop())
+    if extra:
+        rows[-1] = rows[-1][:-extra]
+    return rows
+
+
 if __name__ == "__main__":
     LOG = "work/access-256MiB-seed7.csv"
     make_log(LOG, 256 * MiB)
-    load = lambda: open(LOG, "rb").read(100 * MiB).rpartition(b"\n")[0].split(b"\n")  # whole rows
+    load = lambda: payload(LOG, 100 * MiB)
+    expected = len(load())
     print(machine_state())
     with owned() as prefix:
         methods = {"descriptor": lambda: by_descriptor(prefix), "queue": by_queue}
         for passes, reps in ((1, 7), (5, 3)):  # 100 MiB and 500 MiB, the methods interleaved
             runs = [[transfer(method, load, passes) for method in methods.values()] for _ in range(reps)]
+            if any(r[:2] != (expected * passes, 100 * MiB * passes) for pair in runs for r in pair):
+                raise ValueError("incomplete transfer")
             for name, results in zip(methods, zip(*runs)):  # each method's runs: medians and spreads
                 count, nbytes, wall, producer, consumer = map(statistics.median, zip(*results))
                 walls, cpus = sorted(r[2] for r in results), sorted(r[3] + r[4] for r in results)

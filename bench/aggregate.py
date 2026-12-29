@@ -32,7 +32,7 @@ if __name__ == "__main__":
     path, out = f"work/access-{size}MiB-seed7.csv", "work/aggregate-bench.out"
     make_log(path, size * MiB)
     print(f"{machine_state()}\ninput {path}: {os.path.getsize(path):,} bytes", flush=True)
-    for _ in range(3):
+    for _ in range(int(sys.argv[2]) if len(sys.argv) > 2 else 3):
         reference, seconds, rss = pipeline(path)
         print(f"awk | gnusort | uniq -c  {seconds:6.2f} s; peak RSS {rss / MiB:.1f} MiB", flush=True)
         for combine in (True, False):

@@ -134,3 +134,15 @@ class TransferTest(unittest.TestCase):
         self.assertEqual((count, nbytes), (3 * len(ROWS), 3 * sum(map(len, ROWS))))
         self.assertEqual(left, [])  # each segment was deleted once read
         self.assertEqual([w.message for w in caught if w.category is ResourceWarning], [])
+
+
+class PayloadTest(unittest.TestCase):
+    def test_payload_stops_at_the_exact_byte_count(self):
+        import tempfile
+        from bench.transfer import payload
+        with tempfile.NamedTemporaryFile() as f:
+            f.write(b"abc\ndef\n")
+            f.flush()
+            self.assertEqual(payload(f.name, 5), [b"abc", b"de"])
+            self.assertEqual(payload(f.name, 6), [b"abc", b"def"])
+            self.assertRaises(ValueError, payload, f.name, 7)

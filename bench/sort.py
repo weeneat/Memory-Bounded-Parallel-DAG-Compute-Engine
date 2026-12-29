@@ -3,6 +3,7 @@ gnusort and report time, peak RSS, runs and spilled bytes: taskset -c 2-5 python
 
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -10,13 +11,15 @@ import time
 from bench.harness import MiB, machine_state, make_log
 from dagrun.sort import external_sort
 
-GNU = ["gnusort", "-S", "256M", "-T", "work", "--parallel=4"]  # about the memory of the four workers
+GNU = [shutil.which("gnusort") or "sort", "-S", "256M", "-T", "work", "--parallel=4"]  # about the memory of the four workers
 
 
 def digest(path):
     """Return the SHA-256 of the file at path and delete it, so that no two outputs crowd the page cache."""
     with open(path, "rb") as f:
-        h = hashlib.file_digest(f, "sha256")
+        h = hashlib.sha256()
+        while block := f.read(1 << 20):
+            h.update(block)
     os.unlink(path)
     return h.hexdigest()
 
@@ -36,7 +39,7 @@ if __name__ == "__main__":
     path, out = f"work/access-{size}MiB-seed7.csv", "work/sort-bench.out"
     make_log(path, size * MiB)
     print(f"{machine_state()}\ninput {path}: {os.path.getsize(path):,} bytes")
-    for rep in range(3):
+    for rep in range(int(sys.argv[2]) if len(sys.argv) > 2 else 3):
         seconds, rss = gnusort(path, out)
         reference = digest(out)
         print(f"gnusort        {seconds:6.2f} s; peak RSS {rss / MiB:.1f} MiB", flush=True)
