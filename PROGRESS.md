@@ -2272,6 +2272,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 235. **W6-01 · Report attempt output and worker memory counters.** Send a compact report with each successful frame so the coordinator can distinguish missing metrics from zeros.
      Verified 113 tests and the sorted oracle in [070](perf/070-metrics.md).
      No new résumé performance claim from five short runs.
+236. **Measure and explain W6-01.** Repeated the paired oracle on `f751523`
+     ([70](perf/070-metrics.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/087-metrics.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

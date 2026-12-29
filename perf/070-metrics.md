@@ -20,3 +20,12 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 85.8× that floor and 1.89× the practical (+38.515 ms).
 
 One dictionary per attempt, batch length increments for shuffled rows and a FOR_ITER loop for CSV. Two resource calls report the worker high water mark and current address limit. Aggregation is linear in run count.
+
+## Verified revision `f751523` · W6-01
+
+`commit f751523; cpython 3.14.4; 4 CPUs; MemAvailable 2478 MiB; swap used 42842 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 80.095/43.421, 79.687/43.815, 79.738/43.664, 81.675/44.336, 83.725/46.743.
+DAG median 80.095 [79.687–83.725], practical median 43.815 [43.421–46.743].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 84.0× that floor and 1.83× the practical (+36.280 ms).

@@ -246,4 +246,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 231 | `1009e96` | Stream terminal CSV partitions and publish in order | [085](085-parts.md) |
 | 232 | `a397dac` | Measure and explain W5-08 | PROGRESS entry 232 |
 | 233 | `0e67199` | Interrupt two active workers during the reference job | [086](086-two-kills.md) |
-| 234 | pending | Measure and explain W5-09 | PROGRESS entry 234 |
+| 234 | `f0b1a61` | Measure and explain W5-09 | PROGRESS entry 234 |
+| 235 | `f751523` | Report attempt output and worker memory counters | [087](087-metrics.md) |
+| 236 | pending | Measure and explain W6-01 | PROGRESS entry 236 |
