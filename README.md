@@ -12,7 +12,7 @@ machine's limits and explained.
 
 ## Status
 
-Milestone 1 of 6, the vertical slice, is in progress. [PROGRESS.md](PROGRESS.md) logs every commit
+Five milestones are verified. Run `python3 -m bench.reference` for the three-stage example. [PROGRESS.md](PROGRESS.md) logs every commit
 with its verification, its perf record and the résumé wording it supports.
 
 ## Documents

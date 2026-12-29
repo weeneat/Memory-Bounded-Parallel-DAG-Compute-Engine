@@ -244,4 +244,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 229 | `d5a01e5` | Route pooled shuffle tails through shared memory | [084](084-pooled-shm.md) |
 | 230 | `4fc5f75` | Measure and explain W5-07 | PROGRESS entry 230 |
 | 231 | `1009e96` | Stream terminal CSV partitions and publish in order | [085](085-parts.md) |
-| 232 | pending | Measure and explain W5-08 | PROGRESS entry 232 |
+| 232 | `a397dac` | Measure and explain W5-08 | PROGRESS entry 232 |
+| 233 | `0e67199` | Interrupt two active workers during the reference job | [086](086-two-kills.md) |
+| 234 | pending | Measure and explain W5-09 | PROGRESS entry 234 |

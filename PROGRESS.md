@@ -72,6 +72,8 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
   - **Memory:** in one process the staged job allocates 42× less at its peak than the in-memory
     reference.
 
+- Recovered a three-stage DAG from two worker SIGKILLs per run with identical CSV hashes in three 64 MiB trials, replaying only lost maps ([069](perf/069-two-kills.md)).
+
 ## Milestones
 
 | Milestone | Status | Evidence |
@@ -81,7 +83,7 @@ Each bullet rests on evidence recorded below. A number enters only after a perf 
 | Zero-copy and caps | Done | Records in 64 KiB `/dev/shm` blocks passed as descriptors, each block mapped alone (commits 38, 47); an over-cap allocation becomes a reported task failure (commit 53); a capped reader that cannot map a segment leaves it intact (commit 56); a coordinator under `owned()` leaves no segment when it returns, raises or gets Ctrl-C or `SIGTERM`, and the next startup sweeps what a `SIGKILL`ed one left (commits 58, 61); against `multiprocessing.Queue`, the same wall time at 97.9 MiB and 1.51–1.56× faster at 489.6 MiB, with 1.5× less CPU at both (commit 84, record 019). |
 | Spill and external sort | Done | The 2 GiB sort matches `LC_ALL=C gnusort` byte for byte with four workers capped at 128 MiB, each peaking at 66.0–66.6 MiB RSS; 352 runs, 459,531,546 bytes spilled (commits 89–107, record 027). Counting the same log's rows by path, every count equals `uniq -c`'s: with the combiner in 4.68–5.41 s, 16 runs, 7,654 bytes spilled and workers at 15.4–16.4 MiB; without it in 26.56–28.80 s, 576 runs, 11,559,940 bytes and 64.4–67.4 MiB (commits 113–131, record 032). |
 | DAG and stages | Done | A hand-built cyclic graph is rejected with the cycle named (commit 138). The reference job's printed plan has three stages (commit 156). `collect` and `write` run each stage on forked workers after its parents finish, and the results match the single-process reference for map, filter, group, reduce, join and sort (commits 193, 196 and 199). A sort's ties after a shuffle come by map partition, as DESIGN.md's merge rule makes them, so those are compared per key. |
-| Lineage and speculation | Planned | — |
+| Lineage and speculation | Done | [069](perf/069-two-kills.md) verifies two SIGKILLs. The W5-04 sleep test verifies one winner and loser cleanup. |
 | Measure and present | Planned | — |
 
 ## Commits
@@ -2263,6 +2265,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 233. **W5-09 · Interrupt two active workers during the reference job.** Choose the second worker from current output owners to exercise loss of a committed map as well as running tasks.
      Verified 112 tests and the sorted oracle in [069](perf/069-two-kills.md).
      No new résumé performance claim from five short runs.
+234. **Measure and explain W5-09.** Repeated the paired oracle on `0e67199`
+     ([69](perf/069-two-kills.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/086-two-kills.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 
