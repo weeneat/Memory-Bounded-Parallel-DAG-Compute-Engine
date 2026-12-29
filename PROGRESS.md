@@ -2283,6 +2283,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([71](perf/071-timeline.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/088-timeline.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+239. **W6-03 · Verify scaling and fault logs against sorted CSV.** Pin the same worker pool to different CPU sets to isolate parallel capacity from partition count.
+     Verified 114 tests and the sorted oracle in [072](perf/072-scaling.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 
