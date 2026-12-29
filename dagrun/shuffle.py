@@ -32,14 +32,21 @@ KEY, VALUE = operator.itemgetter(0), operator.itemgetter(1)
 BATCH = 1024  # pairs charged at once, in C: the most by which a buffer can pass its limit
 
 
-def write_run(path, records, size=len):
+def write_run(path, records, size=len, *, indexed=False):
     """Write records, already sorted, to a new run file at path, and return the file's size."""
     with open(path, "xb") as f:  # "x" refuses an existing file, so one attempt never overwrites another's
+        index = []
         for start, end, _ in cuts(records, size):  # size, as cuts takes it, for records other than bytes
+            if indexed:
+                index.append((records[end - 1][0], f.tell()))
             block = zlib.compress(marshal.dumps(records[start:end], VERSION), LEVEL)
             f.write(LENGTH.pack(len(block)))
             f.write(block)
         f.write(END)  # without it, a run cut short at a block boundary would read as a shorter run
+        if indexed:
+            trailer = marshal.dumps(index, VERSION)
+            f.write(trailer)
+            f.write(LENGTH.pack(len(trailer)))
         return f.tell()
 
 
@@ -67,13 +74,28 @@ def shared_run(name, pairs, allowance):
             os.unlink(os.path.join(SHM, name))
 
 
-def read_run(path):
+def seek_range(f, low):
+    """Seek to the first block whose last key could be in the range, including ties."""
+    f.seek(-LENGTH.size, os.SEEK_END)
+    length, = LENGTH.unpack(f.read(LENGTH.size))
+    f.seek(-LENGTH.size - length, os.SEEK_END)
+    index = marshal.loads(f.read(length))
+    pos = bisect.bisect_left(index, low, key=KEY)
+    if pos == len(index):
+        return False
+    f.seek(index[pos][1])
+    return True
+
+
+def read_run(path, low=None):
     """Yield the records of the run at path in order, decompressing one block at a time."""
     if isinstance(path, tuple):
         for block in path:
             yield from read_block(block)
         return
     with open(path, "rb") as f:
+        if low is not None and str(path).endswith(".range") and not seek_range(f, low):
+            return
         while (header := f.read(LENGTH.size)) != END:
             if len(header) < LENGTH.size:
                 raise EOFError(f"the run {path} ends without its end marker")
@@ -188,7 +210,10 @@ class ShuffleBuffer:
                     continue
             guess = len(marshal.dumps(pairs[0], VERSION)) - PREFIX  # blocks cut as if all were this size
             path = f"{self.prefix}-{len(self.runs)}"
-            self.runs.append((partition, path, write_run(path, pairs, lambda pair: guess)))
+            if self.stride:
+                path += ".range"
+            size = write_run(path, pairs, lambda pair: guess, indexed=bool(self.stride))
+            self.runs.append((partition, path, size))
 
 
 def merge_pairs(paths):
@@ -217,7 +242,7 @@ def join_groups(left, right):
 def range_of(paths, low, high):
     """The values of the sorted runs at paths whose keys k have low <= k < high, in key order, as an
     iterator; None leaves that end open. A run is read only up to its first block past high."""
-    pairs = merge_pairs(paths)
+    pairs = heapq.merge(*(read_run(path, low) for path in paths), key=KEY)
     if low is not None:
         pairs = itertools.dropwhile(lambda pair: pair[0] < low, pairs)
     if high is not None:

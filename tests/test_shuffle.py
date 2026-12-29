@@ -258,3 +258,15 @@ class SharedRunTest(unittest.TestCase):
             self.assertGreater(used, BLOCK)
             self.assertTrue(all(length <= BLOCK for _, _, length in blocks))
             self.assertEqual(list(read_run(blocks)), pairs)
+
+    def test_range_seek_skips_whole_blocks_but_keeps_every_tie(self):
+        from dagrun.shuffle import range_of, write_run
+        with tempfile.TemporaryDirectory() as where:
+            path = where + "/ties.range"
+            pairs = [(i // 4000, i) for i in range(12000)]
+            write_run(path, pairs, lambda p: 20, indexed=True)
+            with open(path, "r+b") as f:
+                f.seek(4)
+                f.write(b"bad first block")
+            self.assertEqual(list(range_of([path], 2, None)), list(range(8000, 12000)))
+            self.assertEqual(list(range_of([path], 3, None)), [])
