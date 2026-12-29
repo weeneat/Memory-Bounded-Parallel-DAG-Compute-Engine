@@ -2279,6 +2279,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 237. **W6-02 · Render every attempt on a shared SVG clock.** Keep one lane per attempt so overlapping copies stay visible and print outcomes alongside colors.
      Verified 114 tests and the sorted oracle in [071](perf/071-timeline.md).
      No new résumé performance claim from five short runs.
+238. **Measure and explain W6-02.** Repeated the paired oracle on `270135e`
+     ([71](perf/071-timeline.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/088-timeline.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 

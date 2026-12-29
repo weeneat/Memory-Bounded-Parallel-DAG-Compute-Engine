@@ -248,4 +248,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 233 | `0e67199` | Interrupt two active workers during the reference job | [086](086-two-kills.md) |
 | 234 | `f0b1a61` | Measure and explain W5-09 | PROGRESS entry 234 |
 | 235 | `f751523` | Report attempt output and worker memory counters | [087](087-metrics.md) |
-| 236 | pending | Measure and explain W6-01 | PROGRESS entry 236 |
+| 236 | `df7baff` | Measure and explain W6-01 | PROGRESS entry 236 |
+| 237 | `270135e` | Render every attempt on a shared SVG clock | [088](088-timeline.md) |
+| 238 | pending | Measure and explain W6-02 | PROGRESS entry 238 |
