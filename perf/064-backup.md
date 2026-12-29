@@ -20,3 +20,12 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 148.1× that floor and 2.53× the practical (+85.389 ms).
 
 Each scan counts active copies in O(workers²) and sorts elapsed samples for median. CALL enters epoll_wait with a deadline. Cancellation adds kill, waitpid, fork and unlink. The sleep test forces that path.
+
+## Verified revision `3ba65a8` · W5-04
+
+`commit 3ba65a8; cpython 3.14.4; 4 CPUs; MemAvailable 2516 MiB; swap used 42843 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 132.14/39.76, 113.572/61.98, 145.482/58.994, 147.096/58.894, 146.013/58.228.
+DAG median 145.482 [113.572–147.096], practical median 58.894 [39.76–61.98].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 152.7× that floor and 2.47× the practical (+86.588 ms).

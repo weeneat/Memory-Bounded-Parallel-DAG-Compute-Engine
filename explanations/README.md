@@ -234,4 +234,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 219 | `e9cebe3` | Track committed inputs and schedule only demanded partitions | [079](079-dependencies.md) |
 | 220 | `a7dc734` | Measure and explain W5-02 | PROGRESS entry 220 |
 | 221 | `4545d9d` | Replay missing shuffle partitions on worker death | [080](080-recovery.md) |
-| 222 | pending | Measure and explain W5-03 | PROGRESS entry 222 |
+| 222 | `c482cae` | Measure and explain W5-03 | PROGRESS entry 222 |
+| 223 | `3ba65a8` | Race slow attempts against an idle worker | [081](081-backup.md) |
+| 224 | pending | Measure and explain W5-04 | PROGRESS entry 224 |
