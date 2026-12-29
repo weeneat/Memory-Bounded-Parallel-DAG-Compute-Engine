@@ -254,4 +254,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 239 | `cf99e27` | Verify scaling and fault logs against sorted CSV | [089](089-scaling.md) |
 | 240 | `95d1969` | Measure and explain W6-03 | PROGRESS entry 240 |
 | 241 | `b7acfa2` | Verify exact transfer sizes and portable sort digests | [090](090-payload.md) |
-| 242 | pending | Measure and explain W6-04 | PROGRESS entry 242 |
+| 242 | `04b1b83` | Measure and explain W6-04 | PROGRESS entry 242 |
+| 243 | `4ee01bb` | Run all acceptance workloads with one command | [091](091-suite.md) |
+| 244 | pending | Measure and explain W6-05 | PROGRESS entry 244 |

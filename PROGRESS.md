@@ -2300,6 +2300,10 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
 243. **W6-05 · Run all acceptance workloads with one command.** Start each benchmark in a fresh interpreter so the transfer feeder and previous allocations cannot inflate later worker address spaces.
      Verified 115 tests and the sorted oracle in [074](perf/074-suite.md).
      No new résumé performance claim from five short runs.
+244. **Measure and explain W6-05.** Repeated the paired oracle on `4ee01bb`
+     ([74](perf/074-suite.md)) to separate committed results from the working tree.
+     [Walkthrough](explanations/091-suite.md) traces the change and its checks.
+     Retained the earlier résumé timings because this workload is smaller.
 
 ## Benchmarks
 
