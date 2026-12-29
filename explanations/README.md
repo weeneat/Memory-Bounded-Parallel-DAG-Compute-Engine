@@ -270,4 +270,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 255 | `76b9915` | Verify the completed 2 GiB roadmap | PROGRESS entry 255 |
 | 256 | `57c0455` | Publish the measured results and recovery trace | PROGRESS entry 256 |
 | 257 | `0e50a47` | Trace the path from word count to stage scheduling | PROGRESS entry 257 |
-| 258 | this commit | Explain retry semantics and remaining limits | PROGRESS entry 258 |
+| 258 | `6456145` | Explain retry semantics and remaining limits | PROGRESS entry 258 |
+| 259 | this commit | Index all commits in the retrospective | PROGRESS entry 259 |

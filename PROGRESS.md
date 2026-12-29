@@ -2366,6 +2366,9 @@ perf record. From entry 217 the benchmark and test slices also get numbered reco
      cases. Captured the risks of skew, coordinator loss, concurrent jobs and hostile inputs
      separately from verified behavior. Cross-checked against [079](perf/079-acceptance.md)
      and the new regression tests. Kept the supported résumé claims unchanged.
+259. **Index all commits in the retrospective.** Recorded the full chronological sequence with the same numbering
+     as the decision log. Matched all preceding entries against git log --reverse and kept
+     this commit self-referential to avoid a circular hash. No code or résumé changes.
 
 ## Benchmarks
 
