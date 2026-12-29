@@ -10,7 +10,12 @@ import os
 import tempfile
 
 _ids = itertools.count(1)
-SUM = operator.add  # associative and commutative, so a planner may also fold it map-side
+def SUM(a, b):
+    """Opt into associative summation. Use operator.add for a strict left fold."""
+    return a + b
+
+
+
 ROWS = {}  # read_csv's Row class for each tuple of columns, made once, so workers rebuild rows as this one
 
 
@@ -145,6 +150,15 @@ def stages(sink):
         return made[tail, shuffle]
 
     stage_of(sink, None)
+    consumers = collections.defaultdict(list)
+    for stage in ordered:
+        for parent in stage.parents:
+            consumers[parent].append(stage)
+    for stage in ordered:
+        stage.combine = stage.shuffle == "hash" and all(
+            child.nodes[0].op == "group_by_key" and len(child.nodes) > 1
+            and child.nodes[1].op == "reduce" and child.nodes[1].args["fn"] is SUM
+            for child in consumers[stage])
     return ordered
 
 

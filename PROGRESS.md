@@ -2232,6 +2232,9 @@ perf record. Commits that leave `dagrun/` unchanged have no perf record.
      ([64](perf/064-backup.md)) to separate committed results from the working tree.
      [Walkthrough](explanations/081-backup.md) traces the change and its checks.
      Retained the earlier résumé timings because this workload is smaller.
+225. **W5-05 · Fold associative sums before the hash shuffle.** Give SUM its own identity so strict left folds and joins sharing a raw producer keep every row.
+     Verified 109 tests and the sorted oracle in [065](perf/065-partials.md).
+     No new résumé performance claim from five short runs.
 
 ## Benchmarks
 

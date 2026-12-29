@@ -3,6 +3,7 @@ parent stage spilled and spilling its own."""
 
 import contextlib
 import functools
+from sys import getsizeof
 
 from dagrun.dag import ROWS, fuse, stages
 from dagrun.scheduler import Pool
@@ -24,6 +25,23 @@ def stage_input(stage, task):
     return range_of(*task) if head.op == "sort_by" else group_runs(task)
 
 
+def partials(records, limit):
+    """Combine SUM in bounded batches, reserving space for the downstream shuffle."""
+    totals, held = {}, 0
+    for key, value in records:
+        if key in totals:
+            value = totals[key] + value
+            held -= getsizeof(totals[key])
+        else:
+            held += getsizeof(key) + 96
+        totals[key] = value
+        held += getsizeof(value)
+        if held >= limit:
+            yield from totals.items()
+            totals, held = {}, 0
+    yield from totals.items()
+
+
 def run_task(stage, task, prefix, budget, partitions):
     """Run one task of stage on its input, task. Return its records if the stage ends the plan, or else
     the runs it spilled, each (partition, path, size), and their sample of keys."""
@@ -31,6 +49,9 @@ def run_task(stage, task, prefix, budget, partitions):
     if stage.shuffle is None:
         return list(records)
     if stage.shuffle == "hash":
+        if stage.combine:
+            records = partials(records, budget // 4)
+            budget -= budget // 4
         buffer = ShuffleBuffer(prefix, budget, partitions)
     else:  # a sort_by node: its key orders the records, in one partition sampled for the ranges' bounds
         key, buffer = stage.shuffle.args["fn"], ShuffleBuffer(prefix, budget, 1, STRIDE)

@@ -107,3 +107,15 @@ class ExecuteTest(unittest.TestCase):
         some = counts.filter(lambda kv: kv[0] < "/api/items/5")  # 8 of the 13 paths: 0 to 4 and 10 to 12
         ours, local = self.run_both(errors.join(some))
         self.assertEqual((sorted(ours), len(ours)), (sorted(local), 1385))
+
+    def test_sum_combines_only_when_all_consumers_accept_partials(self):
+        from dagrun.shuffle import read_run
+        pairs = self.rows.map(lambda r: (r.path, 1))
+        counts = pairs.group_by_key().reduce(SUM)
+        first = stages(counts.node)[0]
+        runs, _ = run_task(first, (0, os.path.getsize(self.path)), self.where + "/map", 1 << 20, 3)
+        self.assertEqual(sum(1 for _, p, _ in runs for _ in read_run(p)), 13)
+        joint = pairs.join(counts)
+        self.assertFalse(stages(joint.node)[0].combine)
+        ours, local = self.run_both(joint)
+        self.assertEqual(sorted(ours), sorted(local))
