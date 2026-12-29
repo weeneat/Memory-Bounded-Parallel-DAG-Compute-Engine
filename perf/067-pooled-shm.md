@@ -20,3 +20,12 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 107.8× that floor and 1.74× the practical (+43.654 ms).
 
 The partition loop uses CALL to try one bounded shared run before zlib. Descriptor frames scale with blocks and read_block maps one at a time. Disk spills during extend remain unchanged.
+
+## Verified revision `d5a01e5` · W5-07
+
+`commit d5a01e5; cpython 3.14.4; 4 CPUs; MemAvailable 2512 MiB; swap used 42842 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 111.365/62.136, 102.24/60.867, 104.324/70.506, 104.67/62.031, 106.476/60.733.
+DAG median 104.67 [102.24–111.365], practical median 62.031 [60.733–70.506].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 109.8× that floor and 1.69× the practical (+42.639 ms).

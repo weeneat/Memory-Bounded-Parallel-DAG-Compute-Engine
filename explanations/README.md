@@ -240,4 +240,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 225 | `20de6b8` | Fold associative sums before the hash shuffle | [082](082-partials.md) |
 | 226 | `3aba74c` | Measure and explain W5-05 | PROGRESS entry 226 |
 | 227 | `7519c6d` | Store a sorted partition in bounded mapped blocks | [083](083-shared-tail.md) |
-| 228 | pending | Measure and explain W5-06 | PROGRESS entry 228 |
+| 228 | `8430780` | Measure and explain W5-06 | PROGRESS entry 228 |
+| 229 | `d5a01e5` | Route pooled shuffle tails through shared memory | [084](084-pooled-shm.md) |
+| 230 | pending | Measure and explain W5-07 | PROGRESS entry 230 |
