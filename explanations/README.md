@@ -232,4 +232,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 217 | `5851cc9` | Check the reference DAG against forked Counters | [078](078-reference.md) |
 | 218 | `d73a03d` | Measure and explain W5-01 | PROGRESS entry 218 |
 | 219 | `e9cebe3` | Track committed inputs and schedule only demanded partitions | [079](079-dependencies.md) |
-| 220 | pending | Measure and explain W5-02 | PROGRESS entry 220 |
+| 220 | `a7dc734` | Measure and explain W5-02 | PROGRESS entry 220 |
+| 221 | `4545d9d` | Replay missing shuffle partitions on worker death | [080](080-recovery.md) |
+| 222 | pending | Measure and explain W5-03 | PROGRESS entry 222 |

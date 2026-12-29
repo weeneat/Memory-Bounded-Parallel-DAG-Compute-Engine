@@ -20,3 +20,12 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 116.3× that floor and 2.75× the practical (+70.492 ms).
 
 Normal passes build a pinned set over live edges (FOR_ITER, SET_ADD). Death snapshots O(tasks) slots, scans the directory per removed attempt and unlinks files. The SIGKILL test exercises that extra path separately.
+
+## Verified revision `4545d9d` · W5-03
+
+`commit 4545d9d; cpython 3.14.4; 4 CPUs; MemAvailable 2499 MiB; swap used 42843 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 109.629/42.498, 110.128/40.884, 112.389/40.6, 165.185/58.332, 143.576/39.818.
+DAG median 112.389 [109.629–165.185], practical median 40.884 [39.818–58.332].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 117.9× that floor and 2.75× the practical (+71.505 ms).
