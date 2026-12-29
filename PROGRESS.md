@@ -2362,6 +2362,10 @@ perf record. From entry 217 the benchmark and test slices also get numbered reco
      decision. Used historical records for their original contexts instead of attributing
      earlier probe results to the final implementation. Checked the links and milestone
      boundaries against the ledger. No new measurement or résumé change.
+258. **Explain retry semantics and remaining limits.** Connected recovery to the specific fault injection and shared-reader
+     cases. Captured the risks of skew, coordinator loss, concurrent jobs and hostile inputs
+     separately from verified behavior. Cross-checked against [079](perf/079-acceptance.md)
+     and the new regression tests. Kept the supported résumé claims unchanged.
 
 ## Benchmarks
 

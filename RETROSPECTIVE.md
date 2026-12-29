@@ -65,3 +65,65 @@ worker unnecessary. Reaping and replacing the process restored capacity (205–2
 knew which results still mattered. It derived readiness from committed parents and running tasks
 instead of repairing queues after a loss. Numbering attempts separately from partitions gave retries
 distinct output names and kept timing and ownership visible to the coordinator (211–216).
+
+### What a retry has to prove (217–234)
+
+A worker dies while reading partition 4. It also produced partition 2. Another worker might still
+be reading 2. The coordinator must satisfy two different requirements at once (219–222).
+
+1. Hide 2 from new readers. Rebuild it only when a waiting consumer needs it.
+2. Leave 2's files reachable until readers of the old attempt finish. Unlinking immediately works
+   for a descriptor that's already open, but a generator can defer the open until the next pull.
+
+A snapshot of parent **attempts** solves the second problem. Walking from the unfinished sink
+toward its inputs solves the first. A forward scan over missing slots alone can reprocess an entire
+stage after its results have already been consumed. An independent byte parser (217–218) establishes
+the expected result without using the DAG's grouping or sorting code.
+
+The scheduler puts a deadline on epoll when an idle worker could race a slow peer. Waiting solely for
+the next reply could leave the only straggler running forever. Fresh prefixes keep attempts apart.
+Killing the loser interrupts a blocking call and preserves previous acknowledged outputs (223–224).
+A failure of the coordinator itself still requires a fresh job.
+
+Only combine before the shuffle if every consumer permits it. A raw join sharing that producer would
+drop duplicate rows otherwise. A distinct SUM marker lets callers request strict operator.add ordering
+separately (225–226). Fixed shared-memory slots simplify retries and avoid shared mutable counters.
+They can strand space after a tiny early attempt. Page-aligned descriptors and a disk fallback bound
+the cost of keeping outputs for later readers (227–230). CSV parts avoid materializing the complete
+result and a final rename hides incomplete output (231–232). Seeded kills target active tasks and
+an owner of a completed map, exercising two forms of loss in one run (233–234).
+
+### What made the evidence trustworthy (235 onward)
+
+- Measure inside the worker. The coordinator cannot infer resident peaks from a configured virtual
+  memory limit. A killed worker cannot supply final counters. Show that gap explicitly in the SVG.
+  One clock and separate attempt rows make overlap visible (235–238).
+- Change affinity while holding splits fixed. Save each run separately, use equal IPC payload sizes
+  and compare sorted bytes. Fresh interpreters isolate forked workers from earlier allocations.
+  The first full run overlapped test traffic, so keep it as a functional check (239–244).
+- Place the range index after the terminator. Older sequential readers still stop there. Last keys
+  and left bisection keep equal keys that span multiple blocks. An initial edit also wrote a trailer
+  in the plain line writer. Four tests caught that error before commit (245–246).
+- A backup exception once aborted a healthy original. Keep that original alive, suppress more
+  backups, and cancel every remaining peer on a terminal exception. Tests cover both branches,
+  the retry limit and a partial file left by a loser. Checking the multiplicity of repeated tasks
+  catches extra work that a set of partition names hides (247–252).
+
+## What to watch next
+
+1. Measure skew using a single dominant key and many tiny runs. Stream reductions where possible
+   and bound merge fan-in with intermediate runs. A join can still require a very large cross product.
+2. Track tmpfs occupancy and disk free space across coordinators. The current allowance is per job.
+   Add cross-job admission control before promising a machine-wide reservation.
+3. Inspect the timeline for slow peers and heavy retries. A lone task with no completed peer has no
+   median. A watchdog needs explicit cancellation semantics for functions with side effects.
+4. Separate process-crash recovery from durable restart. A manifest, input versioning and fsync
+   boundaries would be needed before testing power loss. A coordinator SIGKILL can leave disk spills.
+5. Keep the trust boundary local. Workers inherit Python code and the engine decodes pickle and
+   marshal. It provides a memory limit for cooperative jobs, no isolation from hostile code.
+
+The measured boundary for this release is [079](perf/079-acceptance.md).
+Entries 253–256 connect the runnable example and invariants to those results.
+The retrospective draws on each numbered decision and its alternatives in
+[PROGRESS.md](PROGRESS.md#commits), including cases where tests or new
+measurements changed the initial plan.

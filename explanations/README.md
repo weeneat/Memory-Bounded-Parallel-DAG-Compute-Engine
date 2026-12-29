@@ -269,4 +269,5 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 254 | `6a87b9f` | Connect six invariants to their failure checks | PROGRESS entry 254 |
 | 255 | `76b9915` | Verify the completed 2 GiB roadmap | PROGRESS entry 255 |
 | 256 | `57c0455` | Publish the measured results and recovery trace | PROGRESS entry 256 |
-| 257 | this commit | Trace the path from word count to stage scheduling | PROGRESS entry 257 |
+| 257 | `0e50a47` | Trace the path from word count to stage scheduling | PROGRESS entry 257 |
+| 258 | this commit | Explain retry semantics and remaining limits | PROGRESS entry 258 |
