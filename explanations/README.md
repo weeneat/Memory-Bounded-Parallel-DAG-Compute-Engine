@@ -230,4 +230,6 @@ Read the walkthroughs in order: each builds on the ones before it, as the engine
 | 215 | `47072dc` | Measure run_stages through Run | PROGRESS entry 215 |
 | 216 | `69eaea8` | Explain run_stages through Run | PROGRESS entry 216 |
 | 217 | `5851cc9` | Check the reference DAG against forked Counters | [078](078-reference.md) |
-| 218 | pending | Measure and explain W5-01 | PROGRESS entry 218 |
+| 218 | `d73a03d` | Measure and explain W5-01 | PROGRESS entry 218 |
+| 219 | `e9cebe3` | Track committed inputs and schedule only demanded partitions | [079](079-dependencies.md) |
+| 220 | pending | Measure and explain W5-02 | PROGRESS entry 220 |

@@ -20,3 +20,12 @@ Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
 The DAG took 138.2× that floor and 2.69× the practical (+82.764 ms).
 
 The reverse walk costs O(tasks + edges) per pass. FOR_ITER and CONTAINS_OP check busy slots in memory. Parent tuples retain one reference per input attempt edge. No extra IPC.
+
+## Verified revision `e9cebe3` · W5-02
+
+`commit e9cebe3; cpython 3.14.4; 4 CPUs; MemAvailable 2505 MiB; swap used 42843 MiB` (engine tree). Milliseconds, DAG then direct Counter
+in run order, 140.416/40.874, 105.188/39.84, 107.748/38.634, 140.637/55.635, 140.247/46.449.
+DAG median 140.247 [105.188–140.637], practical median 40.874 [38.634–55.635].
+Ideal estimate 16,863,029 B / 17.7 GB/s = 0.953 ms for one scan at
+[000](000-host-ceilings.md)'s four-core rate, ignoring parsing, forks and output.
+The DAG took 147.2× that floor and 3.43× the practical (+99.373 ms).
